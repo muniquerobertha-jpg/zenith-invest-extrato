@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Criar conta{% endblock %}
+{% macro err(k) %}{% if errors.get(k) %}<span class="field-error" id="err-{{ k }}">{{ icon('alert') }}{{ errors[k] }}</span>{% endif %}{% endmacro %}
+{% block body %}
+<div class="auth">
+  {% include "auth/_side.html" %}
+  <main class="auth-form" id="conteudo">
+    <div class="auth-card reveal">
+      <a class="brand auth-brand-mobile" href="{{ url_for('public.home') }}">{% include "partials/logo.svg" %}<span>Zenith Invest<small>Extrato que qualquer um entende</small></span></a>
+      <h1>Crie sua conta</h1>
+      <p>Leva menos de um minuto. Sem cartão, sem senha de banco.</p>
+      <form method="post" data-loading novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="name">Como podemos te chamar?</label>
+          <input class="input {{ 'is-invalid' if errors.name }}" id="name" name="name" value="{{ form.name }}" autocomplete="name" required {% if errors.name %}aria-describedby="err-name"{% endif %}>
+          {{ err('name') }}
+        </div>
+        <div class="field">
+          <label for="email">E-mail</label>
+          <input class="input {{ 'is-invalid' if errors.email }}" type="email" id="email" name="email" value="{{ form.email }}" autocomplete="email" required>
+          {{ err('email') }}
+        </div>
+        <div class="field">
+          <label for="password">Senha</label>
+          <div class="pw-wrap">
+            <input class="input {{ 'is-invalid' if errors.password }}" type="password" id="password" name="password" autocomplete="new-password" required data-pw-meter="#pwm" minlength="10">
+            <button class="pw-toggle" type="button" aria-label="Mostrar senha">{{ icon('eye') }}</button>
+          </div>
+          <div class="pw-meter" id="pwm"><span></span></div>
+          <span class="field-hint">Mínimo de 10 caracteres, com letras e números. <span id="pwm-label"></span></span>
+          {{ err('password') }}
+        </div>
+        <div class="field">
+          <label for="password2">Repita a senha</label>
+          <input class="input {{ 'is-invalid' if errors.password2 }}" type="password" id="password2" name="password2" autocomplete="new-password" required>
+          {{ err('password2') }}
+        </div>
+        <div class="field">
+          <label class="check"><input type="checkbox" name="consent" value="1" required><span>Li e concordo com a <a href="{{ url_for('public.privacy') }}" target="_blank" rel="noopener">política de privacidade</a> e os <a href="{{ url_for('public.terms') }}" target="_blank" rel="noopener">termos de uso</a>. Autorizo o tratamento dos extratos que eu enviar para gerar minhas análises.</span></label>
+          {{ err('consent') }}
+        </div>
+        <button class="btn btn-primary btn-block btn-lg" type="submit"><span class="spinner"></span><span class="btn-label-idle">Criar conta</span></button>
+      </form>
+      <p class="muted small" style="margin-top:1.4rem;text-align:center">Já tem conta? <a href="{{ url_for('auth.login') }}">Entrar</a></p>
+    </div>
+  </main>
+</div>
+{% endblock %}

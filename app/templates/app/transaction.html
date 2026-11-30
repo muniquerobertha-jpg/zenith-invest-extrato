@@ -1,0 +1,83 @@
+{% extends "base_app.html" %}
+{% from "partials/macros.html" import kind_badge, amount, csrf with context %}
+{% block title %}Detalhe do lançamento{% endblock %}
+{% block crumb %}Extrato inteligente · Detalhe{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="small" href="{{ url_for('transactions.statement') }}">← Voltar ao extrato</a>
+    <h1 style="margin-top:.5rem">{{ tx.description_simple or tx.description_original }}</h1>
+    <p class="raw">{{ tx.description_original }}</p>
+  </div>
+  <div style="text-align:right"><div class="kpi-value" style="margin:0">{{ amount(tx.amount_cents, tx.is_transfer) }}</div><div class="small muted">{{ tx.date|brdate }}</div></div>
+</div>
+
+{% if dup %}
+<div class="notice warn">{{ icon('copy') }}<div><strong>Possível duplicidade</strong>
+  Já existe um lançamento igual: “{{ dup.description_original }}” em {{ dup.date|brdate }}, <span class="money-sensitive">{{ dup.amount_cents|brl }}</span>.
+  <a href="{{ url_for('transactions.detail', tx_id=dup.id) }}">Ver o outro lançamento</a>.
+  <form method="post" style="display:inline-flex;gap:.4rem;margin-top:.5rem;flex-wrap:wrap">{{ csrf() }}
+    <button class="btn btn-soft btn-sm" name="action" value="not_duplicate">Não é duplicado</button>
+    <button class="btn btn-danger btn-sm" name="action" value="delete" data-confirm="Remover este lançamento do seu extrato? O documento original não será alterado.">Remover este lançamento</button>
+  </form></div></div>
+{% endif %}
+
+<div class="grid g-main">
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('sparkles') }} Explicação</h2><p>O que é fato, o que é sugestão</p></div></div>
+    <div class="story"><ul>{% for e in explain %}<li>{{ kind_badge(e.kind) }}<span class="money-sensitive">{{ e.text }}</span></li>{% endfor %}</ul></div>
+    {% if issues %}
+    <div class="notice warn" style="margin-top:1rem">{{ icon('alert') }}<div><strong>Observações da importação</strong><ul>{% for i in issues %}<li>{{ i }}</li>{% endfor %}</ul></div></div>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('pencil') }} Ajustar</h2><p>Correções viram regra se você quiser</p></div></div>
+    <form method="post" data-loading>
+      {{ csrf() }}
+      <input type="hidden" name="action" value="update">
+      <div class="field"><label for="category">Categoria</label>
+        <select class="select" id="category" name="category">
+          {% for k, c in cats.items() %}<option value="{{ k }}" {{ 'selected' if tx.category == k }}>{{ c[0] }}</option>{% endfor %}
+        </select></div>
+      {% if merchant %}
+      <label class="check" style="margin-bottom:1rem"><input type="checkbox" name="make_rule" value="1"><span>Usar esta categoria sempre que a descrição contiver “<strong>{{ merchant }}</strong>” (inclusive nos próximos extratos)</span></label>
+      {% endif %}
+      <label class="switch" style="margin-bottom:1rem"><input type="checkbox" name="transfer" value="1" {{ 'checked' if tx.is_transfer }}><span>Transferência entre minhas contas (não conta como gasto nem ganho)</span></label>
+      <div class="field"><label for="notes">Observação</label><textarea class="input" id="notes" name="notes" rows="3" maxlength="500">{{ tx.notes or '' }}</textarea></div>
+      <button class="btn btn-primary btn-block" type="submit"><span class="spinner"></span><span class="btn-label-idle">Salvar alterações</span></button>
+    </form>
+  </section>
+</div>
+
+<div class="grid g-2">
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('file') }} Origem</h2></div></div>
+    <dl class="dl">
+      <dt>Data</dt><dd>{{ tx.date|brdate }}</dd>
+      <dt>Valor</dt><dd class="money-sensitive">{{ tx.amount_cents|brl }} ({{ 'entrada' if tx.amount_cents > 0 else 'saída' }})</dd>
+      {% if tx.balance_cents is not none %}<dt>Saldo na linha</dt><dd class="money-sensitive">{{ tx.balance_cents|brl }}</dd>{% endif %}
+      <dt>Conta</dt><dd>{{ tx.account_name or 'Não identificada' }}</dd>
+      <dt>Documento</dt><dd>{{ tx.doc_name or '—' }} {% if tx.doc_format %}<span class="badge b-muted">{{ tx.doc_format }}</span>{% endif %}</dd>
+      <dt>Leitura</dt><dd>{{ tx.doc_method or '—' }} · {{ tx.row_ref or '' }}</dd>
+    </dl>
+    {% if raw %}
+    <details class="explain" style="margin-top:1rem"><summary>{{ icon('chevright') }} Ver dados exatamente como vieram no arquivo</summary>
+      <div class="body"><div class="raw-box">{% for k, v in raw.items() %}{{ k }}: {{ v }}
+{% endfor %}</div></div></details>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('repeat') }} Lançamentos semelhantes</h2><p>Mesma contraparte ou estabelecimento</p></div></div>
+    <div class="rank">
+      {% for s in similar %}
+      <a class="rank-row" href="{{ url_for('transactions.detail', tx_id=s.id) }}" style="grid-template-columns:minmax(0,1fr) auto">
+        <span style="min-width:0"><span class="name" style="display:block">{{ s.description_simple or s.description_original }}</span><span class="meta">{{ s.date|brdate }}</span></span>
+        <span class="val">{{ amount(s.amount_cents) }}</span></a>
+      {% else %}<p class="muted small">Nenhum outro lançamento parecido.</p>{% endfor %}
+    </div>
+  </section>
+</div>
+<form method="post" style="display:flex;justify-content:flex-end">{{ csrf() }}
+  <button class="btn btn-ghost btn-sm" name="action" value="delete" data-confirm="Remover este lançamento do seu extrato? O documento original não será alterado.">{{ icon('trash') }} Remover lançamento</button>
+</form>
+{% endblock %}

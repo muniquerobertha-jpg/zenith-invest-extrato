@@ -1,0 +1,4 @@
+por.traineddata — modelo de reconhecimento de texto (OCR) em português do projeto
+tesseract-ocr/tessdata_fast (versão 4.1.0), licença Apache 2.0.
+Usado apenas quando o servidor não tem o idioma "por" instalado (ex.: hospedagem gratuita
+sem permissão para instalar pacotes do sistema).

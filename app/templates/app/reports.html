@@ -1,0 +1,41 @@
+{% extends "base_app.html" %}
+{% from "partials/macros.html" import period_bar with context %}
+{% block title %}Relatórios{% endblock %}
+{% block crumb %}Relatórios{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Relatórios</h1><p>Gere relatórios em PDF (para ler ou imprimir) ou CSV (para abrir em planilhas). Todos trazem o período, a data de geração e os documentos de origem.</p></div>
+  {{ period_bar(per, 'reports.page') }}
+</div>
+{% if not per.first %}
+<section class="panel empty">{% include "partials/constellation.svg" %}<h2>Sem dados para relatório</h2><p>Importe e confirme um extrato para gerar relatórios.</p>
+  <a class="btn btn-primary" href="{{ url_for('imports.upload') }}">{{ icon('upload') }} Importar extrato</a></section>
+{% else %}
+{% set q = {'periodo': per.preset} %}
+{% if per.preset == 'personalizado' %}{% set q = {'inicio': per.start.isoformat(), 'fim': per.end.isoformat()} %}{% endif %}
+{% set icons = {'mensal': 'calendar', 'entradas_saidas': 'transfer', 'categorias': 'pie', 'comparativo': 'layers', 'recorrentes': 'repeat', 'historico': 'list'} %}
+<div class="grid g-3">
+  {% for key, r in reports.items() %}
+  <section class="panel report-card">
+    <div>
+      <span class="r-ic">{{ icon(icons[key], 'lg') }}</span>
+      <h2 style="margin-top:.9rem">{{ r[0] }}</h2>
+      <p class="muted small" style="margin-top:.3rem">{{ r[1] }}</p>
+      {% if key == 'comparativo' and not per.prev %}<p class="xs warn" style="margin-top:.4rem">Escolha um período como “Último mês” para ter um período anterior de comparação.</p>{% endif %}
+    </div>
+    <div class="r-actions">
+      <a class="btn btn-primary btn-sm" href="{{ url_for('reports.generate', kind=key, fmt='pdf', **q) }}">{{ icon('download') }} PDF</a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('reports.generate', kind=key, fmt='pdf', ver=1, **q) }}" target="_blank" rel="noopener">{{ icon('eye') }} Visualizar</a>
+      <a class="btn btn-soft btn-sm" href="{{ url_for('reports.generate', kind=key, fmt='csv', **q) }}">{{ icon('sheet') }} CSV</a>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+<section class="panel">
+  <div class="panel-head"><div><h2>{{ icon('database') }} Origem dos dados deste período</h2></div></div>
+  {% for s in sources %}
+  <div class="doc-row" style="padding:.6rem 0"><span class="doc-ic">{{ s.format }}</span><div><div class="name">{{ s.original_name }}</div><div class="meta">Lido por {{ s.method }}</div></div><span></span></div>
+  {% else %}<p class="muted">Nenhum documento com lançamentos neste período.</p>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

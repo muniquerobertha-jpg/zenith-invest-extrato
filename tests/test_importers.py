@@ -1,0 +1,153 @@
+import io
+import zipfile
+
+import pytest
+
+from app.importers import ParseError, parse_document
+from fixtures_factory import CSV_BR, CSV_CD, OFX_V1, OFX_V2, PDF_LINES, pdf_scanned_bytes, pdf_text_bytes, xlsx_bytes
+
+
+def totals(res):
+    ins = sum(t.amount_cents for t in res.transactions if t.amount_cents > 0)
+    outs = -sum(t.amount_cents for t in res.transactions if t.amount_cents < 0)
+    return ins, outs
+
+
+def test_ofx_v1():
+    r = parse_document("extrato.ofx", OFX_V1.encode())
+    assert r.format == "OFX" and r.account_id == "12345-6" and r.institution == "Banco Teste"
+    assert len(r.transactions) == 6
+    assert totals(r) == (500000, 301515)  # 2.015,15 de consumo + 1.000,00 de aplicação
+    assert r.statement_balance_cents == 298485
+    assert r.transactions[0].external_id == "A001"
+    assert str(r.period_start) == "2026-10-01" and str(r.period_end) == "2026-10-31"
+
+
+def test_ofx_v2_xml():
+    r = parse_document("x.ofx", OFX_V2.encode())
+    assert totals(r) == (25000, 3250)
+    assert r.transactions[0].description == "PIX RECEBIDO — FULANO DE TAL"
+    assert r.statement_balance_cents == 121750
+
+
+def test_csv_brazilian_ignores_balance_rows():
+    r = parse_document("extrato.csv", CSV_BR.encode("cp1252"))
+    assert len(r.transactions) == 5, "linhas de SALDO não podem virar movimentação"
+    assert totals(r) == (335000, 136946)
+    assert r.ignored_balance_rows == 2
+    assert r.statement_balance_cents == 298054
+    assert r.account_id == "55555-1"
+    assert r.transactions[1].description == "COMPRA CARTAO DEB IFOOD *RESTAURANTE"  # original preservado
+
+
+def test_csv_credit_debit_columns():
+    r = parse_document("e.csv", CSV_CD.encode())
+    assert totals(r) == (100000, 21550)
+    assert [t.balance_cents for t in r.transactions] == [100000, 80000, 78450]
+
+
+def test_csv_missing_columns():
+    with pytest.raises(ParseError, match="colunas"):
+        parse_document("x.csv", b"nome;idade\nana;30\n")
+
+
+def test_csv_unknown_value_is_flagged_not_invented():
+    data = "Data;Descrição;Valor\n01/10/2026;COMPRA X;abc\n02/10/2026;COMPRA Y;-10,00\n".encode()
+    r = parse_document("x.csv", data)
+    assert r.transactions[0].amount_cents is None
+    assert "Valor não identificado." in r.transactions[0].issues
+    assert r.transactions[1].amount_cents == -1000
+
+
+def test_xlsx():
+    r = parse_document("planilha.xlsx", xlsx_bytes())
+    assert r.format == "XLSX"
+    assert totals(r) == (250000, 39990)
+    assert str(r.transactions[0].date) == "2026-10-01"
+
+
+def test_pdf_text_sign_from_balance():
+    r = parse_document("extrato.pdf", pdf_text_bytes())
+    assert r.method == "texto do PDF"
+    assert totals(r) == (80000, 42963)
+    assert r.statement_balance_cents == 187037
+    # sinal confirmado pelo saldo: nenhuma pendência de "entrada ou saída"
+    assert not any("entrada ou saída" in i for t in r.transactions for i in t.issues)
+    assert any("ano 2026" in w for w in r.warnings)
+
+
+def test_pdf_scanned_uses_ocr():
+    r = parse_document("digitalizado.pdf", pdf_scanned_bytes())
+    assert "OCR" in r.method
+    assert totals(r) == (80000, 42963)
+    assert any("OCR" in w for w in r.warnings)
+
+
+def test_pdf_without_sign_or_balance_is_flagged():
+    lines = ["Período: 01/10/2026 a 31/10/2026", "03/10 LOJA QUALQUER 50,00"]
+    r = parse_document("a.pdf", pdf_text_bytes(lines))
+    tx = r.transactions[0]
+    assert abs(tx.amount_cents) == 5000
+    assert any("entrada ou saída" in i for i in tx.issues)
+
+
+def test_pdf_year_crossing():
+    lines = ["Período: 20/12/2026 a 10/01/2027", "28/12 COMPRA A 10,00-", "05/01 COMPRA B 20,00-"]
+    r = parse_document("a.pdf", pdf_text_bytes(lines))
+    assert [str(t.date) for t in r.transactions] == ["2026-12-28", "2027-01-05"]
+    assert [t.amount_cents for t in r.transactions] == [-1000, -2000]
+
+
+def test_pdf_without_transactions():
+    with pytest.raises(ParseError, match="não encontramos linhas"):
+        parse_document("a.pdf", pdf_text_bytes(["Olá, este PDF não é um extrato."]))
+
+
+@pytest.mark.parametrize("name,data,msg", [
+    ("virus.pdf", b"MZ\x90\x00" + b"\x00" * 100, "executável"),
+    ("virus.csv", b"MZ\x90\x00" + b"\x00" * 100, "executável"),
+    ("a.exe", b"hello", "não suportado"),
+    ("vazio.csv", b"", "vazio"),
+    ("pagina.csv", b"<html><script>alert(1)</script></html>", "página web"),
+    ("falso.xlsx", b"isto nao e zip", "XLSX válido"),
+    ("pdf.csv", b"%PDF-1.4 ...", "extensão"),
+    ("antigo.csv", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 50, "formato antigo"),
+    ("falso.ofx", b"Data;Valor\n", "padrão OFX"),
+])
+def test_invalid_documents(name, data, msg):
+    with pytest.raises(ParseError, match=msg):
+        parse_document(name, data)
+
+
+def test_zip_that_is_not_spreadsheet():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("documento.txt", "oi")
+    with pytest.raises(ParseError, match="não é uma planilha"):
+        parse_document("a.xlsx", buf.getvalue())
+
+
+def test_xlsx_with_macro_rejected():
+    data = xlsx_bytes()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(buf, "w") as dst:
+        for item in src.infolist():
+            dst.writestr(item, src.read(item.filename))
+        dst.writestr("xl/vbaProject.bin", b"\x00" * 10)
+    with pytest.raises(ParseError, match="macros"):
+        parse_document("a.xlsx", buf.getvalue())
+
+
+def test_corrupted_pdf():
+    with pytest.raises(ParseError):
+        parse_document("a.pdf", b"%PDF-1.4\n" + b"lixo" * 50)
+
+
+def test_row_limit():
+    rows = "Data;Descrição;Valor\n" + "".join(f"01/10/2026;X;-1,00\n" for _ in range(30))
+    with pytest.raises(ParseError, match="mais de 10 linhas"):
+        parse_document("a.csv", rows.encode(), max_rows=10)
+
+
+def test_pdf_lines_fixture_unchanged():
+    assert len(PDF_LINES) == 10

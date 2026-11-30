@@ -1,0 +1,86 @@
+{% extends "base_app.html" if current_user else "base_public.html" %}
+{% from "partials/macros.html" import csrf with context %}
+{% block title %}Indicadores econômicos{% endblock %}
+{% block crumb %}Indicadores econômicos{% endblock %}
+{% block content %}
+<div class="page-head" {% if not current_user %}style="padding-top:2.5rem"{% endif %}>
+  <div><h1>Indicadores econômicos</h1>
+    <p>Dados oficiais do Banco Central do Brasil, explicados em linguagem simples. São séries diárias e mensais publicadas pelo BC — <strong>não são cotações em tempo real</strong>.</p></div>
+  {% if current_user %}
+  <form method="post" action="{{ url_for('indicators.refresh') }}" data-loading>{{ csrf() }}
+    <button class="btn btn-ghost" type="submit"><span class="spinner"></span>{{ icon('refresh') }}<span class="btn-label-idle">Consultar novamente</span></button></form>
+  {% endif %}
+</div>
+
+{% set errs = items|selectattr('error')|list %}
+{% if errs %}
+<div class="notice warn">{{ icon('alert') }}<div><strong>Alguns indicadores não puderam ser atualizados</strong>
+  {{ errs[0].error }} Os valores exibidos indicam sempre a data da última divulgação.</div></div>
+{% endif %}
+
+{% if current_user %}
+<section class="panel hero-kpi">
+  <div class="panel-head"><div><h2>{{ icon('wallet') }} O que isso significa para o seu bolso</h2><p>Combinação dos seus gastos com a inflação oficial</p></div><span class="badge b-hipotese">Estimativa</span></div>
+  {% if personal and personal.pp %}
+  <p style="font-size:1.05rem;max-width:52rem">Nos seus últimos {{ personal.n }} mês(es) com extrato, você gastou em média <strong class="money-sensitive">{{ personal.avg|brl }}</strong> por mês.
+    Com a inflação oficial (IPCA) de <strong>{{ personal.pp.pct|num(2) }}%</strong> nos últimos 12 meses, comprar as mesmas coisas exigiria cerca de
+    <strong class="money-sensitive">{{ personal.pp.extra|brl }}</strong> a mais por mês do que há um ano.</p>
+  <p class="xs dim" style="margin-top:.6rem">Estimativa simples: média dos seus gastos × IPCA acumulado em 12 meses. Sua inflação pessoal pode ser diferente, pois depende do que você consome.</p>
+  {% elif personal %}
+  <p class="muted">Assim que o IPCA estiver disponível, mostramos aqui o efeito da inflação sobre o seu gasto médio de <span class="money-sensitive">{{ personal.avg|brl }}</span>.</p>
+  {% else %}
+  <p class="muted">Importe um extrato para ver como a inflação afeta o seu padrão de gastos.</p>
+  {% endif %}
+  {% if real is not none %}
+  <p class="small" style="margin-top:.9rem">{{ icon('percent') }} Juro real aproximado: Selic de {{ by.selic.headline|num(2) }}% ao ano descontada a inflação de 12 meses ({{ by.ipca.acc12|num(2) }}%) ≈ <strong>{{ real|num(2) }}% ao ano</strong>.
+    <span class="dim">É o quanto o dinheiro aplicado a uma taxa próxima da Selic cresceria acima da inflação, antes de impostos e taxas.</span></p>
+  {% endif %}
+</section>
+{% endif %}
+
+<div class="grid g-3">
+  {% set colors = {'selic': '#9A7BFF', 'cdi': '#6D6BFF', 'ipca': '#FF9F6B', 'igpm': '#FFC15E', 'dolar': '#2ED3C0', 'euro': '#6EC3FF'} %}
+  {% for i in items %}
+  <section class="panel ind-card">
+    <div class="ind-top">
+      <div><h2>{{ i.name }}</h2><div class="xs dim">SGS {{ i.code }} · {{ i.periodicity }}</div></div>
+      {% if i.stale and i.available %}<span class="badge b-warn">Desatualizado</span>{% elif i.available %}<span class="badge b-fato">Oficial</span>{% else %}<span class="badge b-limite">Indisponível</span>{% endif %}
+    </div>
+    {% if i.available %}
+    <div>
+      <div class="ind-value">{% if i.key in ('dolar', 'euro') %}R$ {{ i.headline|num(4) }}{% else %}{{ i.headline|num(2) }}<small>{{ i.headline_unit }}</small>{% endif %}</div>
+      <div class="small muted">
+        {% if i.acc12 is defined %}Acumulado em 12 meses: <strong>{{ i.acc12|num(2) }}%</strong>{% endif %}
+        {% if i.var12 is defined %}Variação em 12 meses: <strong>{{ i.var12|num(2) }}%</strong>{% endif %}
+        {% if i.raw_value is defined %}Taxa diária: {{ i.raw_value|num(6) }}%{% endif %}
+      </div>
+    </div>
+    <div class="chart short" id="ind-{{ i.key }}" data-chart="indicator" data-key="{{ i.key }}" data-color="{{ colors[i.key] }}" style="min-height:170px"></div>
+    {% else %}
+    <div class="skeleton" style="height:120px"></div>
+    <p class="small muted">Sem dados no momento. Tente novamente mais tarde.</p>
+    {% endif %}
+    <details class="explain"><summary>{{ icon('chevright') }} O que é e como afeta você</summary>
+      <div class="body"><p>{{ i.what }}</p><p><strong style="color:var(--text)">No dia a dia:</strong> {{ i.daily_life }}</p><p class="xs"><strong>Limitações:</strong> {{ i.limits }}</p></div></details>
+    <div class="ind-meta">
+      {% if i.available %}<span>Último valor divulgado: <strong>{{ i.last_date|brdate }}</strong></span>{% endif %}
+      {% if i.fetched_at %}<span>Consultado no Banco Central em {{ i.fetched_at|brdate }}</span>{% endif %}
+      <span>Unidade: {{ i.unit }}</span>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>{{ icon('database') }} Fonte e licença</h2></div></div>
+  <dl class="dl">
+    <dt>Fonte</dt><dd>{{ source.name }}</dd>
+    <dt>Portal</dt><dd><a href="{{ source.portal }}" rel="noopener" target="_blank">{{ source.portal }}</a></dd>
+    <dt>Licença</dt><dd>{{ source.license }} — dados abertos com atribuição da fonte.</dd>
+    <dt>Atualização</dt><dd>O servidor consulta a API pública do SGS e guarda a resposta por algumas horas para não sobrecarregar o serviço. Cada cartão mostra a data do último valor divulgado.</dd>
+    <dt>Cálculos do Zenith</dt><dd>CDI anual = (1 + taxa diária)<sup>252</sup> − 1. IPCA e IGP-M em 12 meses = produto das variações mensais. Variação cambial em 12 meses = último valor ÷ valor de 12 meses antes − 1.</dd>
+    <dt>Não incluído</dt><dd>Cotações de bolsa (ações, fundos) dependem de provedores com licença de redistribuição e não estão contratadas.</dd>
+  </dl>
+</section>
+{{ charts }}
+{% endblock %}

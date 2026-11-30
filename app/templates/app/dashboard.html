@@ -1,0 +1,151 @@
+{% extends "base_app.html" %}
+{% from "partials/macros.html" import period_bar, kind_badge, amount, delta, cat_pill with context %}
+{% block title %}Painel{% endblock %}
+{% block crumb %}Painel · {{ per.label }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Olá, {{ current_user['name'].split(' ')[0] }}</h1>
+    <p>Seu dinheiro {{ per.label }}, calculado a partir dos extratos que você confirmou.</p>
+  </div>
+  {{ period_bar(per, 'app_pages.dashboard') }}
+</div>
+
+{% if pending %}
+<div class="notice warn">{{ icon('alert') }}<div><strong>{{ pending|length }} importação(ões) aguardando sua revisão</strong>
+Esses lançamentos ainda não entram nos números abaixo. <a href="{{ url_for('imports.review', doc_id=pending[0]['id']) }}">Revisar agora →</a></div></div>
+{% endif %}
+
+<div class="grid g-main">
+  <section class="panel hero-kpi reveal" aria-labelledby="kpi-title">
+    <svg class="zenith-arc" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="80" fill="none" stroke="#9A7BFF" stroke-opacity=".35" stroke-dasharray="2 7"/><circle cx="100" cy="100" r="55" fill="none" stroke="#2ED3C0" stroke-opacity=".25"/><path d="M100 14l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#F6C96C"/></svg>
+    {% if balance.available %}
+    <div class="kpi-label" id="kpi-title">{{ icon('wallet') }} Saldo consolidado <span class="badge b-fato">Informado pelo banco</span></div>
+    <div class="kpi-value money-sensitive">{{ balance.total|brl }}</div>
+    <div class="kpi-sub">Soma do saldo mais recente informado em cada extrato:
+      {% for b in balance['items'] %}{{ b.account }} em {{ b.date|brdate }}{{ ', ' if not loop.last }}{% endfor %}.
+      {% if balance.accounts_without_balance %}{{ balance.accounts_without_balance }} conta(s) sem saldo informado não entram na soma.{% endif %}</div>
+    {% else %}
+    <div class="kpi-label" id="kpi-title">{{ icon('scale') }} Resultado do período <span class="badge b-limite">Saldo não informado</span></div>
+    <div class="kpi-value money-sensitive {{ 'pos' if t.result >= 0 else 'neg' }}">{{ t.result|brl(signed=True) }}</div>
+    <div class="kpi-sub">Seus extratos não trazem saldo, então mostramos entradas menos saídas. Não estimamos saldo bancário.</div>
+    {% endif %}
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label"><span class="ic-wrap ic-pos">{{ icon('in') }}</span>Entradas</div><div class="v money-sensitive">{{ t.income|brl }}</div>
+        {% if comparison %}<div class="xs dim" style="margin-top:.2rem">{{ delta(comparison.income, invert=True) }} vs. anterior</div>{% endif %}</div>
+      <div class="kpi"><div class="kpi-label"><span class="ic-wrap ic-neg">{{ icon('out') }}</span>Saídas</div><div class="v money-sensitive">{{ t.expenses|brl }}</div>
+        {% if comparison %}<div class="xs dim" style="margin-top:.2rem">{{ delta(comparison.expenses) }} vs. anterior</div>{% endif %}</div>
+      <div class="kpi"><div class="kpi-label"><span class="ic-wrap ic-pri">{{ icon('scale') }}</span>Resultado</div><div class="v money-sensitive {{ 'pos' if t.result >= 0 else 'neg' }}">{{ t.result|brl(signed=True) }}</div>
+        <div class="xs dim" style="margin-top:.2rem">{{ t.count }} lançamento(s)</div></div>
+    </div>
+    <div class="hero-mini">
+      <div class="kpi-label" style="justify-content:space-between">{{ icon('line') }} <span style="flex:1">Evolução financeira</span>
+        <span class="badge {{ 'b-fato' if series.kind == 'saldo_informado' else 'b-limite' }}">{{ 'Saldo do banco' if series.kind == 'saldo_informado' else 'Resultado acumulado' }}</span></div>
+      <div class="chart" id="c-series" data-chart="series-line" data-height="160"></div>
+      <p class="xs dim">{{ series.note }}</p>
+    </div>
+    {% if t.transfers_in or t.transfers_out %}
+    <p class="xs dim" style="margin-top:.9rem">{{ icon('transfer') }} Fora dos totais: {{ t.transfers_out|brl }} enviados e {{ t.transfers_in|brl }} recebidos entre suas contas ou investimentos.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel reveal" aria-labelledby="sum-title">
+    <div class="panel-head"><div><h2 id="sum-title">{{ icon('sparkles') }} Resumo em linguagem simples</h2><p>Cada frase vem de um cálculo; sugestões e hipóteses estão marcadas.</p></div></div>
+    <div class="story"><ul>
+      {% for s in summary %}<li>{{ kind_badge(s.kind) }}<span class="money-sensitive">{{ s.text }}</span></li>{% endfor %}
+    </ul></div>
+    {% if ai_text %}
+    <div class="ai-note"><span class="badge b-sugestao">{{ icon('sparkles') }} Texto gerado por IA</span><p class="small" style="margin-top:.5rem">{{ ai_text }}</p>
+      <p class="xs dim" style="margin-top:.4rem">A IA apenas reescreveu os fatos acima. Valores conferidos pelo sistema.</p></div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="grid g-main">
+  <section class="panel" aria-labelledby="ev-title">
+    <div class="panel-head"><div><h2 id="ev-title">{{ icon('bar') }} Entradas versus saídas</h2><p>Por mês, sem transferências próprias. Clique na legenda para filtrar.</p></div>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('analysis.charts', periodo=per.preset) }}">Mais gráficos</a></div>
+    <div class="chart tall" id="c-months" data-chart="months-bars" data-height="360"></div>
+  </section>
+  <section class="panel" aria-labelledby="cat-title">
+    <div class="panel-head"><div><h2 id="cat-title">{{ icon('pie') }} Para onde foi o dinheiro</h2><p>Saídas por categoria</p></div></div>
+    {% if cats %}
+    <div class="donut-wrap">
+      <div class="chart short" id="c-cats" data-chart="cats-donut" style="max-width:220px;width:100%"></div>
+      <div class="rank legend-col">
+        {% for c in cats[:6] %}
+        <a class="rank-row" href="{{ url_for('transactions.statement', categoria=c.key, periodo=per.preset, inicio=request.args.get('inicio'), fim=request.args.get('fim')) }}">
+          <span class="cat-dot" style="background:{{ c.color }}"></span>
+          <span style="min-width:0"><span class="name" style="display:block">{{ c.label }}</span><span class="meta">{{ c.share|string|replace('.', ',') }}% · {{ c.count }} lanç.</span></span>
+          <span class="val money-sensitive">{{ c.total|brl }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}<p class="muted">Nenhuma saída no período.</p>{% endif %}
+  </section>
+</div>
+
+<div class="grid g-3">
+  <section class="panel" aria-labelledby="top-title">
+    <div class="panel-head"><div><h2 id="top-title">{{ icon('down') }} Maiores despesas</h2><p>{{ per.label|capitalize }}</p></div></div>
+    <div class="rank">
+      {% for x in top %}
+      <a class="rank-row" href="{{ url_for('transactions.detail', tx_id=x.id) }}">
+        <span class="cat-icon" style="background:{{ x.category|catcolor }}22;color:{{ x.category|catcolor }}">{{ icon(x.category|caticon) }}</span>
+        <span style="min-width:0"><span class="name" style="display:block">{{ x.description_simple or x.description_original }}</span><span class="meta">{{ x.date|brdate }} · {{ x.category|catlabel }}</span></span>
+        <span class="val money-sensitive">{{ (-x.amount_cents)|brl }}</span>
+      </a>
+      {% else %}<p class="muted">Sem despesas no período.</p>{% endfor %}
+    </div>
+  </section>
+  <section class="panel" aria-labelledby="rec-title">
+    <div class="panel-head"><div><h2 id="rec-title">{{ icon('repeat') }} Despesas recorrentes</h2><p>Repetem em meses diferentes com valor parecido</p></div><span class="badge b-hipotese">Identificação por padrão</span></div>
+    <div class="rank">
+      {% for r in rec[:6] %}
+      <div class="rank-row">
+        <span class="cat-icon" style="background:{{ r.color }}22;color:{{ r.color }}">{{ icon('repeat') }}</span>
+        <span style="min-width:0"><span class="name" style="display:block">{{ r.name }}</span><span class="meta">{{ r.months }} meses · por volta do dia {{ r.day_hint }}</span></span>
+        <span class="val money-sensitive">{{ r.typical|brl }}<span class="xs dim" style="display:block;font-weight:500">/mês</span></span>
+      </div>
+      {% else %}<p class="muted small">Precisamos de pelo menos dois meses de extrato para identificar recorrências.</p>{% endfor %}
+    </div>
+  </section>
+  <section class="panel" aria-labelledby="al-title">
+    <div class="panel-head"><div><h2 id="al-title">{{ icon('bell') }} Alertas</h2><p>Movimentações que merecem atenção</p></div></div>
+    <div class="alert-list">
+      {% for a in alerts %}
+      {% set cls = {'alerta': 'ic-neg', 'atencao': 'ic-warn', 'info': 'ic-info'}[a.level] %}
+      <div class="alert-item">
+        <span class="ic-wrap {{ cls }}">{{ icon(a.icon) }}</span>
+        <div><strong>{{ a.title }}</strong><p class="money-sensitive">{{ a.text }}{% if a.amount %} Total: {{ a.amount|brl }}.{% endif %}</p>
+          {% if a.tx_id %}<a class="xs" href="{{ url_for('transactions.detail', tx_id=a.tx_id) }}">Ver lançamento →</a>{% endif %}
+          {% if a.link %}<a class="xs" href="{{ url_for('transactions.statement', filtro=a.link) }}">Revisar →</a>{% endif %}</div>
+      </div>
+      {% else %}
+      <div class="alert-item"><span class="ic-wrap ic-pos">{{ icon('checkcircle') }}</span><div><strong>Nada fora do comum</strong><p>Não encontramos movimentações que mereçam alerta neste período.</p></div></div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<section class="panel" aria-labelledby="cmp-title">
+    <div class="panel-head"><div><h2 id="cmp-title">{{ icon('layers') }} Comparação com o período anterior</h2>
+      <p>{% if comparison %}Mesmo tamanho de período, imediatamente antes{% else %}Escolha "Último mês", "3 meses" etc. para comparar{% endif %}</p></div></div>
+    {% if comparison %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Item</th><th class="r">Agora</th><th class="r">Antes</th><th class="r">Variação</th></tr></thead>
+      <tbody>
+        <tr><td>Entradas</td><td class="r amount money-sensitive">{{ comparison.income.now|brl }}</td><td class="r money-sensitive dim">{{ comparison.income.before|brl }}</td><td class="r">{{ delta(comparison.income, invert=True) }}</td></tr>
+        <tr><td>Saídas</td><td class="r amount money-sensitive">{{ comparison.expenses.now|brl }}</td><td class="r money-sensitive dim">{{ comparison.expenses.before|brl }}</td><td class="r">{{ delta(comparison.expenses) }}</td></tr>
+        {% for c in comparison.categories[:4] %}
+        <tr><td><span class="cat-pill"><span class="cat-dot" style="background:{{ c.color }}"></span>{{ c.label }}</span></td><td class="r money-sensitive">{{ c.now|brl }}</td><td class="r money-sensitive dim">{{ c.before|brl }}</td><td class="r">{{ delta(c) }}</td></tr>
+        {% endfor %}
+      </tbody></table></div>
+    {% else %}
+    <div class="empty" style="padding:1.5rem"><p>Com o período "Tudo" não há período anterior para comparar.</p>
+      <a class="btn btn-soft btn-sm" href="{{ url_for('app_pages.dashboard', periodo='mes') }}">Comparar o último mês</a></div>
+    {% endif %}
+  </section>
+{{ charts }}
+{% endblock %}

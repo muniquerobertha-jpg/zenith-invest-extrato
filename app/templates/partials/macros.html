@@ -1,0 +1,46 @@
+{% macro period_bar(per, endpoint, extra={}) -%}
+{% if per.first %}
+<div class="period-bar" role="group" aria-label="Período">
+  <div class="chips">
+    {% for key, label in per.presets %}
+    <a class="chip {{ 'is-active' if per.preset == key }}" href="{{ url_for(endpoint, periodo=key, **extra) }}">{{ label }}</a>
+    {% endfor %}
+    <button class="chip {{ 'is-active' if per.preset == 'personalizado' }}" type="button" data-custom-toggle="#custom-period">{{ icon('calendar') }} Personalizar</button>
+  </div>
+  <form class="custom {{ 'is-open' if per.preset == 'personalizado' }}" id="custom-period" method="get" action="{{ url_for(endpoint) }}">
+    {% for k, v in extra.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <label class="sr-only" for="p-ini">Início</label>
+    <input class="input input-sm" type="date" id="p-ini" name="inicio" value="{{ per.start.isoformat() if per.start }}" min="{{ per.first.isoformat() }}" max="{{ per.last.isoformat() }}">
+    <span class="dim">até</span>
+    <label class="sr-only" for="p-fim">Fim</label>
+    <input class="input input-sm" type="date" id="p-fim" name="fim" value="{{ per.end.isoformat() if per.end }}" min="{{ per.first.isoformat() }}" max="{{ per.last.isoformat() }}">
+    <button class="btn btn-soft btn-sm" type="submit">Aplicar</button>
+  </form>
+  <span class="range">{{ per.start|brdate }} – {{ per.end|brdate }}</span>
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro kind_badge(kind) -%}
+{% set m = {'fato': ('b-fato', 'Calculado'), 'sugestao': ('b-sugestao', 'Sugestão'), 'hipotese': ('b-hipotese', 'Hipótese'), 'limite': ('b-limite', 'Limite dos dados')} %}
+<span class="badge {{ m[kind][0] }}">{{ m[kind][1] }}</span>
+{%- endmacro %}
+
+{% macro amount(cents, transfer=False) -%}
+<span class="amount money-sensitive {{ 'tr' if transfer else ('in' if cents > 0 else 'out') }}">{{ cents|brl(signed=True) }}</span>
+{%- endmacro %}
+
+{% macro delta(d, invert=False) -%}
+{% if d.pct is none %}<span class="delta flat">sem base</span>
+{% elif d.diff == 0 %}<span class="delta flat">igual</span>
+{% else %}
+{% set up = d.diff > 0 %}
+<span class="delta {{ ('up-good' if up else 'down-bad') if invert else ('up' if up else 'down') }}">{{ icon('up' if up else 'down') }}{{ d.pct|pct(1, True) }}</span>
+{% endif %}
+{%- endmacro %}
+
+{% macro cat_pill(key, source=None, conf=None) -%}
+<span class="cat-pill"><span class="cat-dot" style="background:{{ key|catcolor }}"></span>{{ key|catlabel }}{% if source == 'sugestao' %}<span class="dim xs" title="Sugestão automática ({{ ((conf or 0)*100)|round|int }}% de confiança)">· sugestão</span>{% endif %}</span>
+{%- endmacro %}
+
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}

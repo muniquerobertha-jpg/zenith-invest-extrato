@@ -1,0 +1,285 @@
+"""Leitor de extratos em PDF: texto selecionável e, quando necessário, OCR.
+
+Estratégia:
+1. Extrai o texto de cada página (pdfplumber).
+2. Se uma página não tem texto (digitalizada), aplica OCR em português (Tesseract).
+3. Reconhece linhas que começam com data e terminam com valor(es).
+4. Quando o extrato traz saldo por linha, usa a diferença entre saldos para
+   confirmar se cada valor é entrada ou saída.
+Tudo que não puder ser confirmado é marcado para revisão; nada é inventado.
+"""
+from __future__ import annotations
+
+import io
+import re
+from datetime import date
+
+from ..money import AmountParseError, parse_amount
+from .common import ParsedTransaction, ParseError, ParseResult, is_balance_row, norm, parse_date
+
+AMOUNT = r"(?:R\$\s*)?[-−]?\(?\d{1,3}(?:[.\s]\d{3})*,\d{2}\)?\s?(?:[-−]|[DC](?![a-zA-Z]))?"
+AMOUNT_RX = re.compile(AMOUNT)
+DATE_START = re.compile(
+    r"^\s*(\d{1,2}[/.\-]\d{1,2}(?:[/.\-]\d{2,4})?|\d{1,2}\s*(?:de\s+)?(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?:\s*(?:de\s+)?\d{4})?)(?=\s)",
+    re.I,
+)
+TRAILING_AMOUNTS = re.compile(rf"((?:\s+{AMOUNT}){{1,3}})\s*$")
+
+OUT_WORDS = re.compile(r"\b(compra|pagamento|pagto|pag |debito|deb |saque|tarifa|tar |iof|juros|enviad[oa]|env |transf(?:erencia)? enviada|pix enviado|boleto|anuidade|aplicacao)\b")
+IN_WORDS = re.compile(r"\b(recebid[oa]|rec |credito|salario|deposito|estorno|resgate|rendimento|reembolso|pix recebido|ted recebida|remuneracao)\b")
+
+
+def _year_hint(text: str) -> tuple[int | None, bool]:
+    """Retorna (ano, confiável). Confiável quando vem do período declarado no documento."""
+    m = re.search(r"per[ií]odo[^\d]{0,40}\d{1,2}/\d{1,2}/(\d{4})", text, re.I)
+    if m:
+        return int(m.group(1)), True
+    years = re.findall(r"\b\d{1,2}/\d{1,2}/(20\d{2})\b", text)
+    if years:
+        return int(max(set(years), key=years.count)), len(set(years)) == 1
+    m = re.search(r"\b(20\d{2})\b", text)
+    return (int(m.group(1)), False) if m else (None, False)
+
+
+def _period(text: str):
+    m = re.search(
+        r"(\d{1,2}/\d{1,2}/\d{4})\s*(?:a|até|ate|-|–)\s*(\d{1,2}/\d{1,2}/\d{4})", text, re.I
+    )
+    if m:
+        return parse_date(m.group(1))[0], parse_date(m.group(2))[0]
+    return None, None
+
+
+def extract_pages(data: bytes, *, max_pages: int, max_ocr_pages: int) -> tuple[list[str], list[int], list[str]]:
+    """Retorna (textos por página, páginas com OCR, avisos)."""
+    import pdfplumber
+
+    warnings: list[str] = []
+    texts: list[str] = []
+    ocr_pages: list[int] = []
+    try:
+        pdf = pdfplumber.open(io.BytesIO(data))
+    except Exception as exc:
+        msg = str(exc).lower()
+        if "password" in msg or "encrypt" in msg:
+            raise ParseError("O PDF está protegido por senha. Gere o extrato sem senha no app do banco.") from exc
+        raise ParseError("Não foi possível abrir o PDF. O arquivo pode estar corrompido.") from exc
+    with pdf:
+        if len(pdf.pages) > max_pages:
+            raise ParseError(f"O PDF tem {len(pdf.pages)} páginas; o limite é {max_pages}. Envie um período menor.")
+        for i, page in enumerate(pdf.pages):
+            try:
+                t = page.extract_text(x_tolerance=1.5, y_tolerance=3) or ""
+            except Exception:
+                t = ""
+            texts.append(t)
+    need_ocr = [i for i, t in enumerate(texts) if len(t.strip()) < 25]
+    if need_ocr:
+        if len(need_ocr) > max_ocr_pages:
+            warnings.append(
+                f"O documento tem {len(need_ocr)} páginas sem texto; o OCR foi aplicado só às primeiras {max_ocr_pages}."
+            )
+            need_ocr = need_ocr[:max_ocr_pages]
+        ocr_texts = _ocr(data, need_ocr)
+        if len(ocr_texts) < len(need_ocr):
+            warnings.append(
+                f"O reconhecimento de texto leu {len(ocr_texts)} de {len(need_ocr)} páginas no tempo disponível. "
+                "Envie o restante em outro arquivo."
+            )
+        for i, t in ocr_texts.items():
+            texts[i] = t
+            ocr_pages.append(i + 1)
+    return texts, ocr_pages, warnings
+
+
+def _ocr(data: bytes, page_indexes: list[int]) -> dict[int, str]:
+    try:
+        import pypdfium2 as pdfium
+        import pytesseract
+    except ImportError as exc:  # pragma: no cover
+        raise ParseError("O reconhecimento de texto (OCR) não está disponível neste servidor.") from exc
+    import time
+
+    lang_cfg = _tesseract_config()
+    out = {}
+    budget = 80  # segundos no total, para caber no tempo limite do servidor
+    start = time.monotonic()
+    doc = pdfium.PdfDocument(data)
+    try:
+        for i in page_indexes:
+            remaining = budget - (time.monotonic() - start)
+            if remaining < 5:
+                break
+            page = doc[i]
+            img = page.render(scale=300 / 72).to_pil().convert("L")
+            try:
+                out[i] = pytesseract.image_to_string(img, lang="por", config=lang_cfg, timeout=min(60, remaining))
+            except RuntimeError:
+                out[i] = ""
+    finally:
+        doc.close()
+    return out
+
+
+def _tesseract_config() -> str:
+    """Usa o idioma português do sistema; se ausente, o modelo incluído no projeto."""
+    import pytesseract
+
+    try:
+        if "por" in pytesseract.get_languages(config=""):
+            return "--psm 6"
+    except Exception:
+        pass
+    from pathlib import Path
+
+    local = Path(__file__).parent / "tessdata"
+    return f'--psm 6 --tessdata-dir "{local}"'
+
+
+def _clean_amount_token(tok: str) -> str:
+    return tok.replace("−", "-").strip()
+
+
+def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult:
+    texts, ocr_pages, warnings = extract_pages(data, max_pages=max_pages, max_ocr_pages=max_ocr_pages)
+    full = "\n".join(texts)
+    if not full.strip():
+        raise ParseError("Não encontramos texto no PDF, nem com OCR. Tente um arquivo com melhor qualidade.")
+    method = "texto do PDF"
+    if ocr_pages:
+        method = "OCR (Tesseract, português)" if len(ocr_pages) == len(texts) else "texto do PDF + OCR"
+    res = ParseResult(format="PDF", method=method, warnings=list(warnings))
+    if ocr_pages:
+        res.warnings.append(
+            "Parte do documento foi lida por OCR (reconhecimento de imagem). Confira datas e valores com atenção."
+        )
+    year, year_reliable = _year_hint(full)
+    res.period_start, res.period_end = _period(full)
+    year_note_added = False
+    nfull = norm(full)
+    for name in ("itau", "bradesco", "santander", "caixa economica", "banco do brasil", "nubank", "inter", "sicoob", "sicredi", "c6 bank", "btg"):
+        if name in nfull:
+            res.institution = name.title()
+            break
+    m = re.search(r"conta(?:\s+corrente)?[:\s]+(\d[\d\-./ ]{3,20})", nfull)
+    if m:
+        res.account_id = m.group(1).strip()
+
+    current: ParsedTransaction | None = None
+    for pno, text in enumerate(texts, start=1):
+        for lno, line in enumerate(text.splitlines(), start=1):
+            if not line.strip():
+                continue
+            dm = DATE_START.match(line)
+            tail = TRAILING_AMOUNTS.search(line)
+            if dm and tail:
+                body = line[dm.end(): tail.start()].strip()
+                tokens = AMOUNT_RX.findall(tail.group(1))
+                tokens = [t.strip() for t in tokens if t.strip()]
+                d, inferred = parse_date(dm.group(1), default_year=year)
+                if is_balance_row(body):
+                    try:
+                        val = parse_amount(_clean_amount_token(tokens[-1]), decimal_hint=",")
+                        if not res.transactions and res.opening_balance_cents is None:
+                            res.opening_balance_cents = val
+                        if d and (res.statement_balance_date is None or d >= res.statement_balance_date):
+                            res.statement_balance_cents, res.statement_balance_date = val, d
+                    except AmountParseError:
+                        pass
+                    res.ignored_balance_rows += 1
+                    current = None
+                    continue
+                tx = ParsedTransaction(description=body or "(sem descrição)", date=d, row_ref=f"página {pno}, linha {lno}")
+                tx.raw = {"linha": line.strip(), "pagina": str(pno)}
+                if inferred and res.period_start and res.period_end and res.period_start.year != res.period_end.year and d:
+                    # Extrato atravessa a virada do ano: ajusta pelo período declarado.
+                    if d < res.period_start:
+                        d = d.replace(year=res.period_end.year)
+                        tx.date = d
+                if inferred and year_reliable:
+                    if not year_note_added:
+                        res.warnings.append(f"As linhas do PDF trazem só dia e mês; usamos o ano {year} do período informado no documento.")
+                        year_note_added = True
+                elif inferred:
+                    tx.issues.append(f"O ano não aparece na linha; usamos {year}, encontrado no documento. Confira.")
+                if d is None:
+                    tx.issues.append("Data não identificada.")
+                try:
+                    tok = _clean_amount_token(tokens[0])
+                    explicit = bool(re.search(r"^-|-$|\(|D$|C$", tok.replace(" ", "")))
+                    tx.amount_cents = parse_amount(tok, decimal_hint=",")
+                    if len(tokens) >= 2:
+                        tx.balance_cents = parse_amount(_clean_amount_token(tokens[-1]), decimal_hint=",")
+                    tx.kind_hint = "explicito" if explicit else None
+                except AmountParseError:
+                    tx.issues.append("Valor não identificado.")
+                res.transactions.append(tx)
+                current = tx
+                continue
+            # Linha de continuação da descrição (sem data e sem valor).
+            if current is not None and not tail and not dm and len(line.strip()) < 80:
+                low = norm(line)
+                if not re.search(r"(pagina|saldo|total|extrato|agencia|ouvidoria|sac |www\.|\.com)", low):
+                    current.description = f"{current.description} {line.strip()}".strip()
+                continue
+            # Saldo final fora do padrão de linha com data.
+            sm = re.search(r"saldo\s+(?:final|atual|disponivel|em conta)[^\d\-]*(" + AMOUNT + ")", norm(line))
+            if sm:
+                try:
+                    res.statement_balance_cents = parse_amount(_clean_amount_token(sm.group(1)), decimal_hint=",")
+                except AmountParseError:
+                    pass
+            current = None
+
+    _resolve_signs(res)
+    if res.ignored_balance_rows:
+        res.warnings.append(
+            f"{res.ignored_balance_rows} linha(s) de saldo foram usadas como referência e não contam como movimentação."
+        )
+    if not res.transactions:
+        raise ParseError(
+            "Lemos o PDF, mas não encontramos linhas de movimentação (data + descrição + valor). "
+            "Se possível, exporte o extrato em OFX ou CSV no app do banco."
+        )
+    dates = [t.date for t in res.transactions if t.date]
+    if dates:
+        res.period_start = res.period_start or min(dates)
+        res.period_end = res.period_end or max(dates)
+    return res
+
+
+def _resolve_signs(res: ParseResult) -> None:
+    """Confirma o sinal pelo saldo; sem saldo, usa sinal explícito ou sugere pela descrição."""
+    prev_balance = res.opening_balance_cents
+    for tx in res.transactions:
+        if tx.amount_cents is None:
+            prev_balance = tx.balance_cents if tx.balance_cents is not None else prev_balance
+            continue
+        if tx.kind_hint == "explicito":
+            prev_balance = tx.balance_cents if tx.balance_cents is not None else prev_balance
+            continue
+        magnitude = abs(tx.amount_cents)
+        if tx.balance_cents is not None and prev_balance is not None:
+            delta = tx.balance_cents - prev_balance
+            if delta == magnitude:
+                tx.amount_cents = magnitude
+            elif delta == -magnitude:
+                tx.amount_cents = -magnitude
+            else:
+                tx.issues.append("O saldo da linha não confere com o valor; confira se é entrada ou saída.")
+                tx.amount_cents = _guess_sign(tx.description, magnitude, tx)
+        else:
+            tx.amount_cents = _guess_sign(tx.description, magnitude, tx)
+        prev_balance = tx.balance_cents if tx.balance_cents is not None else prev_balance
+
+
+def _guess_sign(desc: str, magnitude: int, tx: ParsedTransaction) -> int:
+    d = norm(desc) + " "
+    if IN_WORDS.search(d) and not OUT_WORDS.search(d):
+        tx.issues.append("O PDF não indica o sinal; pela descrição, sugerimos ENTRADA. Confirme.")
+        return magnitude
+    if OUT_WORDS.search(d):
+        tx.issues.append("O PDF não indica o sinal; pela descrição, sugerimos SAÍDA. Confirme.")
+        return -magnitude
+    tx.issues.append("Não foi possível saber se é entrada ou saída. Defina o tipo.")
+    return -magnitude

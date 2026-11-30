@@ -1,0 +1,12 @@
+{% extends "base_app.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block crumb %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ title }}</h1></div></div>
+<section class="panel empty">
+  {% include "partials/constellation.svg" %}
+  <h2>Precisamos do seu primeiro extrato</h2>
+  <p>Esta área usa apenas os seus dados reais. Importe e confirme um extrato para ver análises, gráficos e comparativos.</p>
+  <a class="btn btn-primary btn-lg" href="{{ url_for('imports.upload') }}">{{ icon('upload') }} Importar extrato</a>
+</section>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base_app.html" %}
+{% from "partials/macros.html" import csrf with context %}
+{% block title %}Perfil e privacidade{% endblock %}
+{% block crumb %}Perfil e privacidade{% endblock %}
+{% macro err(k) %}{% if errors.get(k) %}<span class="field-error">{{ icon('alert') }}{{ errors[k] }}</span>{% endif %}{% endmacro %}
+{% block content %}
+<div class="page-head"><div><h1>Perfil e privacidade</h1><p>Seus dados pessoais e os seus direitos pela LGPD: acesso, portabilidade, correção e exclusão.</p></div></div>
+<div class="grid g-2">
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('user') }} Seus dados</h2></div></div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="name">
+      <div class="field"><label for="name">Nome</label><input class="input" id="name" name="name" value="{{ current_user['name'] }}" maxlength="80"></div>
+      <div class="field"><label>E-mail</label><input class="input" value="{{ current_user['email'] }}" disabled></div>
+      <p class="xs dim" style="margin-bottom:1rem">Conta criada em {{ current_user['created_at']|brdate }} · consentimento registrado em {{ current_user['consent_at']|brdate }} (versão {{ current_user['consent_version'] }}).</p>
+      <button class="btn btn-soft" type="submit">Salvar nome</button>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('lock') }} Alterar senha</h2><p>Ao trocar, outras sessões abertas são encerradas.</p></div></div>
+    <form method="post" data-loading>{{ csrf() }}<input type="hidden" name="action" value="password">
+      <div class="field"><label for="current">Senha atual</label><input class="input" type="password" id="current" name="current" autocomplete="current-password" required>{{ err('current') }}</div>
+      <div class="field"><label for="new">Nova senha</label><input class="input" type="password" id="new" name="new" autocomplete="new-password" required data-pw-meter="#pwm2"><div class="pw-meter" id="pwm2"><span></span></div>{{ err('new') }}</div>
+      <button class="btn btn-primary" type="submit"><span class="spinner"></span><span class="btn-label-idle">Alterar senha</span></button>
+    </form>
+  </section>
+</div>
+<div class="grid g-3">
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('database') }} O que guardamos</h2></div></div>
+    <dl class="dl"><dt>Documentos</dt><dd>{{ stats.docs }} ({{ stats.files }} com arquivo original cifrado)</dd><dt>Lançamentos</dt><dd>{{ stats.txs }}</dd><dt>Regras</dt><dd>{{ stats.rules }}</dd></dl>
+    <p class="xs dim" style="margin-top:.8rem">Não guardamos senhas bancárias, números de cartão nem dados de acesso ao banco.</p>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('download') }} Portabilidade</h2></div></div>
+    <p class="muted small">Baixe uma cópia completa dos seus dados (JSON e CSV) para guardar ou levar para outro serviço.</p>
+    <a class="btn btn-success" style="margin-top:1rem" href="{{ url_for('app_pages.export_my_data') }}">{{ icon('download') }} Exportar meus dados</a>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('clock') }} Atividade recente</h2><p>Registro sem valores financeiros</p></div></div>
+    <div class="rank">{% for l in log %}<div class="rank-row" style="grid-template-columns:1fr auto;padding:.35rem .2rem"><span class="small">{{ l.action|replace('_', ' ')|capitalize }}</span><span class="xs dim">{{ l.at|brdate }}</span></div>{% endfor %}</div>
+    <form method="post" style="margin-top:.8rem">{{ csrf() }}<input type="hidden" name="action" value="logout_all"><button class="btn btn-ghost btn-sm" type="submit">{{ icon('logout') }} Encerrar todas as sessões</button></form>
+  </section>
+</div>
+<section class="panel" style="border-color:rgba(255,110,122,.35)">
+  <div class="panel-head"><div><h2 style="color:var(--neg)">{{ icon('trash') }} Excluir conta definitivamente</h2>
+    <p>Apaga sua conta, todos os documentos (inclusive arquivos originais), lançamentos, regras e registros. Não é possível desfazer.</p></div></div>
+  <form method="post" class="grid g-3" style="align-items:end">{{ csrf() }}<input type="hidden" name="action" value="delete_account">
+    <div class="field" style="margin:0"><label for="confirm">Digite EXCLUIR</label><input class="input" id="confirm" name="confirm" autocomplete="off"></div>
+    <div class="field" style="margin:0"><label for="password">Sua senha</label><input class="input" type="password" id="password" name="password" autocomplete="current-password"></div>
+    <button class="btn btn-danger" type="submit" data-confirm="Excluir sua conta e todos os seus dados para sempre?">Excluir minha conta</button>
+  </form>
+  {{ err('delete') }}
+</section>
+{% endblock %}

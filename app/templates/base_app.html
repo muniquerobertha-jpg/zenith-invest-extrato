@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% macro navlink(endpoint, key, label, ic, badge=None) -%}
+<a class="nav-link {{ 'is-active' if active == key }}" href="{{ url_for(endpoint) }}" {% if active == key %}aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span>{% if badge %}<span class="nav-badge">{{ badge }}</span>{% endif %}</a>
+{%- endmacro %}
+{% block body %}
+<div class="shell">
+  <aside class="sidebar" aria-label="Menu">
+    <a class="brand" href="{{ url_for('app_pages.dashboard') }}">{% include "partials/logo.svg" %}<span>Zenith Invest<small>Extrato que qualquer um entende</small></span></a>
+    <nav class="nav-group" aria-label="Visão geral">
+      <span class="nav-title">Visão geral</span>
+      {{ navlink('app_pages.dashboard', 'painel', 'Painel', 'dashboard') }}
+      {{ navlink('transactions.statement', 'extrato', 'Extrato inteligente', 'receipt') }}
+      {{ navlink('imports.upload', 'importar', 'Importar extrato', 'upload') }}
+    </nav>
+    <nav class="nav-group" aria-label="Entender">
+      <span class="nav-title">Entender</span>
+      {{ navlink('analysis.analysis', 'analise', 'Análise financeira', 'line') }}
+      {{ navlink('analysis.charts', 'graficos', 'Gráficos e comparativos', 'bar') }}
+      {{ navlink('app_pages.categories', 'categorias', 'Categorias', 'tags') }}
+      {{ navlink('indicators.page', 'indicadores', 'Indicadores econômicos', 'landmark') }}
+      {{ navlink('reports.page', 'relatorios', 'Relatórios', 'file') }}
+    </nav>
+    <nav class="nav-group" aria-label="Conta">
+      <span class="nav-title">Conta</span>
+      {{ navlink('app_pages.settings', 'configuracoes', 'Configurações', 'settings') }}
+      {{ navlink('app_pages.profile', 'perfil', 'Perfil e privacidade', 'shield') }}
+      {{ navlink('public.help_page', 'ajuda', 'Ajuda', 'help') }}
+    </nav>
+    <div class="sidebar-foot">
+      <span class="avatar" aria-hidden="true">{{ current_user['name'][:1]|upper }}</span>
+      <div class="who"><strong>{{ current_user['name'] }}</strong><span>{{ current_user['email'] }}</span></div>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="icon-btn" type="submit" aria-label="Sair da conta" title="Sair">{{ icon('logout') }}</button>
+      </form>
+    </div>
+  </aside>
+  <div class="drawer-backdrop"></div>
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" type="button" data-drawer-toggle aria-label="Abrir menu">{{ icon('menu') }}</button>
+      <div>
+        <div class="crumb">{% block crumb %}Zenith Invest{% endblock %}</div>
+      </div>
+      <div class="t-actions">
+        <button class="icon-btn" type="button" data-hide-values aria-pressed="false" aria-label="Ocultar valores na tela" title="Ocultar valores">{{ icon('eye') }}</button>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('imports.upload') }}">{{ icon('upload') }}<span>Importar</span></a>
+      </div>
+    </header>
+    <main class="content" id="conteudo">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+<nav class="bottom-nav" aria-label="Navegação rápida">
+  <a href="{{ url_for('app_pages.dashboard') }}" class="{{ 'is-active' if active == 'painel' }}">{{ icon('dashboard', 'lg') }}Painel</a>
+  <a href="{{ url_for('transactions.statement') }}" class="{{ 'is-active' if active == 'extrato' }}">{{ icon('receipt', 'lg') }}Extrato</a>
+  <a href="{{ url_for('imports.upload') }}" aria-label="Importar extrato"><span class="fab">{{ icon('plus', 'lg') }}</span></a>
+  <a href="{{ url_for('analysis.analysis') }}" class="{{ 'is-active' if active == 'analise' }}">{{ icon('line', 'lg') }}Análise</a>
+  <button type="button" data-drawer-toggle>{{ icon('menu', 'lg') }}Mais</button>
+</nav>
+{% endblock %}

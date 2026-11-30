@@ -1,0 +1,103 @@
+{% extends "base_app.html" %}
+{% from "partials/macros.html" import csrf with context %}
+{% block title %}Revisar importação{% endblock %}
+{% block crumb %}Importar extrato · Revisão{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="badge b-warn">Etapa de revisão</span>
+    <h1 style="margin-top:.5rem">Confira o que lemos em “{{ doc.original_name }}”</h1>
+    <p>Formato {{ doc.format }}, lido por {{ doc.method }}. Ajuste o que precisar e confirme para levar ao painel. A descrição original de cada lançamento é preservada.</p>
+  </div>
+</div>
+
+<div class="grid g-4">
+  <div class="panel"><div class="stat"><span class="ic-wrap ic-pri">{{ icon('list', 'lg') }}</span><div><div class="kpi-label">Lançamentos lidos</div><div class="v">{{ summary.count }}</div><div class="xs dim">{{ summary.included }} incluídos</div></div></div></div>
+  <div class="panel"><div class="stat"><span class="ic-wrap ic-pos">{{ icon('in', 'lg') }}</span><div><div class="kpi-label">Entradas</div><div class="v money-sensitive">{{ summary.income|brl }}</div></div></div></div>
+  <div class="panel"><div class="stat"><span class="ic-wrap ic-neg">{{ icon('out', 'lg') }}</span><div><div class="kpi-label">Saídas</div><div class="v money-sensitive">{{ summary.expenses|brl }}</div></div></div></div>
+  <div class="panel"><div class="stat"><span class="ic-wrap {{ 'ic-warn' if summary.issues else 'ic-pos' }}">{{ icon('alert' if summary.issues else 'checkcircle', 'lg') }}</span><div><div class="kpi-label">Precisam de atenção</div><div class="v">{{ summary.issues }}</div><div class="xs dim">{{ summary.dups }} possível(is) duplicidade(s)</div></div></div></div>
+</div>
+
+{% if warnings or doc.statement_balance_cents is not none or blockers %}
+<div class="grid g-2">
+  {% if warnings or blockers %}
+  <div class="notice warn">{{ icon('alert') }}<div><strong>Avisos da leitura</strong><ul>
+    {% for w in warnings %}<li>{{ w }}</li>{% endfor %}
+    {% if blockers %}<li>{{ blockers|length }} lançamento(s) sem data ou valor. Corrija nos campos destacados ou desmarque-os para confirmar.</li>{% endif %}
+  </ul></div></div>
+  {% endif %}
+  <div class="notice info">{{ icon('wallet') }}<div><strong>Saldo informado no documento</strong>
+    {% if doc.statement_balance_cents is not none %}<span class="money-sensitive">{{ doc.statement_balance_cents|brl }}</span>{% if doc.statement_balance_date %} em {{ doc.statement_balance_date|brdate }}{% endif %}.
+    {% else %}O arquivo não informa saldo. Nesse caso, não estimamos saldo bancário.{% endif %}
+    {% if doc.period_start %}<br>Período do extrato: {{ doc.period_start|brdate }} a {{ doc.period_end|brdate }}.{% endif %}</div></div>
+</div>
+{% endif %}
+
+<form method="post" class="panel flush" data-loading>
+  {{ csrf() }}
+  <div class="toolbar">
+    <div class="field" style="margin:0;min-width:220px">
+      <label for="account_id">Conta</label>
+      <select class="select select-sm" id="account_id" name="account_id">
+        {% if not account %}<option value="">Sem conta identificada</option>{% endif %}
+        {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if account and a.id == account.id }}>{{ a.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <label class="check" style="margin-left:auto"><input type="checkbox" data-include-all checked> Incluir todos</label>
+  </div>
+  <div class="table-wrap">
+    <table class="table responsive">
+      <thead><tr><th>Incluir</th><th>Data</th><th>Descrição</th><th>Tipo e valor</th><th>Categoria</th><th>Transf. própria</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      {% set p = 'r' ~ r.id ~ '_' %}
+      <tr class="review-row {{ 'has-issue' if r.issues_list }}">
+        <td class="c-full"><input type="hidden" name="{{ p }}present" value="1">
+          <label class="check"><input type="checkbox" name="{{ p }}include" value="1" data-row-include {{ 'checked' if r.include }}><span class="sr-only">Incluir lançamento</span><span class="xs dim">{{ r.row_ref }}</span></label></td>
+        <td class="c-date"><input class="input input-sm {{ 'is-invalid' if not r.date }}" type="date" name="{{ p }}date" value="{{ r.date or '' }}" aria-label="Data"></td>
+        <td class="c-desc" style="min-width:240px">
+          <div class="desc-main">{{ r.description_simple }}</div>
+          <div class="desc-orig">{{ r.description_original }}</div>
+          {% if r.issues_list %}<div class="issues">{% for i in r.issues_list %}<span class="issue">{{ icon('alert') }}{{ i }}</span>{% endfor %}</div>{% endif %}
+        </td>
+        <td class="c-amount">
+          <div class="cell-edit">
+            <select class="select select-sm" name="{{ p }}kind" aria-label="Tipo" style="width:110px">
+              <option value="entrada" {{ 'selected' if r.amount_cents is not none and r.amount_cents > 0 }}>Entrada</option>
+              <option value="saida" {{ 'selected' if r.amount_cents is none or r.amount_cents <= 0 }}>Saída</option>
+            </select>
+            <input class="input input-sm money-sensitive {{ 'is-invalid' if r.amount_cents is none }}" name="{{ p }}amount" inputmode="decimal" aria-label="Valor"
+              value="{{ ((r.amount_cents|abs)|brl)[3:] if r.amount_cents is not none else '' }}" placeholder="0,00" style="width:120px">
+          </div>
+          {% if r.balance_cents is not none %}<div class="xs dim" style="margin-top:.25rem">Saldo na linha: <span class="money-sensitive">{{ r.balance_cents|brl }}</span></div>{% endif %}
+        </td>
+        <td class="c-cat">
+          <select class="select select-sm" name="{{ p }}category" aria-label="Categoria">
+            {% for k, c in CATEGORIES.items() %}<option value="{{ k }}" {{ 'selected' if r.category == k }}>{{ c[0] }}</option>{% endfor %}
+          </select>
+          <div class="xs dim" style="margin-top:.25rem">
+            {% if r.category_source == 'regra' %}<span class="badge b-fato">Regra sua</span>
+            {% elif r.category_source == 'usuario' %}<span class="badge b-fato">Definida por você</span>
+            {% else %}<span class="badge b-sugestao">Sugestão · {{ ((r.category_confidence or 0)*100)|round|int }}%</span>{% endif %}
+          </div>
+        </td>
+        <td class="c-full"><label class="switch"><input type="checkbox" name="{{ p }}transfer" value="1" {{ 'checked' if r.is_transfer }}><span class="xs muted">{{ 'Sim' if r.is_transfer else 'Não' }}</span></label>
+          {% if r.transfer_reason %}<div class="xs dim" style="margin-top:.25rem;max-width:220px">{{ r.transfer_reason }}</div>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="review-actions">
+    <p class="small muted">Ao confirmar, os {{ summary.included }} lançamentos incluídos passam a contar no painel. Os excluídos são descartados.</p>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+      <button class="btn btn-ghost" type="submit" name="next" value="save">Salvar revisão</button>
+      <button class="btn btn-success" type="submit" name="next" value="confirm"><span class="spinner"></span>{{ icon('check') }}<span class="btn-label-idle">Confirmar importação</span></button>
+    </div>
+  </div>
+</form>
+<form method="post" action="{{ url_for('imports.discard', doc_id=doc.id) }}" style="display:flex;justify-content:flex-end">
+  {{ csrf() }}
+  <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Descartar esta importação? O arquivo e os lançamentos lidos serão apagados.">{{ icon('trash') }} Descartar importação</button>
+</form>
+{% endblock %}

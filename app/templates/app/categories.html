@@ -1,0 +1,52 @@
+{% extends "base_app.html" %}
+{% from "partials/macros.html" import period_bar, csrf with context %}
+{% block title %}Categorias{% endblock %}
+{% block crumb %}Categorias{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Categorias</h1><p>As categorias são sugeridas automaticamente pelas palavras da descrição. Quando você corrige, pode transformar a correção em uma regra que vale para os próximos extratos.</p></div>
+  {{ period_bar(per, 'app_pages.categories') }}
+</div>
+<div class="grid g-3">
+  {% for c in rows %}
+  <a class="panel" href="{{ url_for('transactions.statement', categoria=c.key) }}" style="color:inherit">
+    <div class="stat">
+      <span class="cat-icon" style="width:44px;height:44px;background:{{ c.color }}22;color:{{ c.color }}">{{ icon(c.icon, 'lg') }}</span>
+      <div style="min-width:0;flex:1">
+        <div style="display:flex;justify-content:space-between;gap:.5rem;align-items:center"><h3>{{ c.label }}</h3><span class="badge b-muted">{{ 'fixa' if c.nature == 'fixa' else 'variável' }}</span></div>
+        <div class="v money-sensitive" style="font-size:1.15rem;margin-top:.2rem">{% if c.key == 'receitas' %}{{ c.income|brl }}{% else %}{{ c.spent|brl }}{% endif %}</div>
+        <div class="xs dim">{% if c.key == 'receitas' %}em entradas{% elif c.spent %}{{ c.share|string|replace('.', ',') }}% das saídas{% else %}sem saídas no período{% endif %} · {{ c.count }} lançamento(s) no total</div>
+        {% if c.key != 'receitas' and c.spent %}<div class="bar-track"><span style="width:{{ c.share }}%;background:{{ c.color }}"></span></div>{% endif %}
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="grid g-main">
+  <section class="panel flush">
+    <div class="panel-head"><div><h2>{{ icon('wrench') }} Suas regras de classificação</h2><p>Regras têm prioridade sobre as sugestões automáticas e nunca alteram lançamentos que você classificou manualmente.</p></div></div>
+    {% for r in rules %}
+    <div class="doc-row">
+      <span class="cat-icon" style="background:{{ r.category|catcolor }}22;color:{{ r.category|catcolor }}">{{ icon(r.category|caticon) }}</span>
+      <div style="min-width:0"><div class="name">Descrição contém “{{ r.pattern }}”</div><div class="meta">→ {{ r.category|catlabel }} · criada em {{ r.created_at|brdate }}</div></div>
+      <form method="post">{{ csrf() }}<input type="hidden" name="action" value="delete_rule"><input type="hidden" name="rule_id" value="{{ r.id }}">
+        <button class="icon-btn" type="submit" aria-label="Remover regra" data-confirm="Remover a regra “{{ r.pattern }}”?">{{ icon('trash') }}</button></form>
+    </div>
+    {% else %}
+    <div class="empty" style="padding:1.6rem"><p>Você ainda não criou regras. Crie aqui ou ao corrigir a categoria de um lançamento.</p></div>
+    {% endfor %}
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('plus') }} Nova regra</h2></div></div>
+    <form method="post" data-loading>
+      {{ csrf() }}<input type="hidden" name="action" value="add_rule">
+      <div class="field"><label for="pattern">Quando a descrição contiver</label><input class="input" id="pattern" name="pattern" placeholder="ex.: academia fit" required minlength="3" maxlength="60">
+        <span class="field-hint">Sem diferença entre maiúsculas, minúsculas e acentos.</span></div>
+      <div class="field"><label for="category">Classificar como</label>
+        <select class="select" id="category" name="category">{% for k, c in CATEGORIES.items() %}<option value="{{ k }}">{{ c[0] }}</option>{% endfor %}</select></div>
+      <button class="btn btn-primary btn-block" type="submit"><span class="spinner"></span><span class="btn-label-idle">Salvar e aplicar</span></button>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base_app.html" if current_user else "base_public.html" %}
+{% block title %}Ajuda{% endblock %}
+{% block crumb %}Ajuda{% endblock %}
+{% block content %}
+<div class="prose">
+  <h1>Ajuda</h1>
+  <p>Tudo o que você precisa para tirar o máximo do Zenith Invest.</p>
+
+  <h2 id="exportar">Como baixo o extrato do meu banco?</h2>
+  <p>No aplicativo ou internet banking, procure por <strong>Extrato</strong> e depois por <strong>Exportar</strong>, <strong>Salvar</strong> ou <strong>Compartilhar</strong>. Escolha o período e o formato:</p>
+  <ul>
+    <li><strong>OFX</strong> (às vezes chamado de "Money" ou "Quicken"): o mais preciso. Traz datas, valores com sinal e, em geral, o saldo.</li>
+    <li><strong>CSV</strong> ou <strong>XLSX</strong> (planilha): funciona bem quando há colunas de data, descrição e valor (ou crédito e débito).</li>
+    <li><strong>PDF</strong>: aceitamos PDF com texto e também PDF digitalizado (foto ou escaneado), que passa por reconhecimento de texto (OCR). Nesse caso, revise com mais atenção.</li>
+  </ul>
+  <p>Se o PDF tiver senha, gere novamente sem senha no app do banco. Planilhas antigas do Excel (.xls) e arquivos com macros não são aceitos por segurança.</p>
+
+  <h2>O que acontece depois do envio?</h2>
+  <p>O Zenith identifica o formato pelo conteúdo do arquivo, lê cada lançamento e mostra uma tela de <strong>revisão</strong>. Lá você vê a descrição original do banco, a versão em palavras simples, o valor, o tipo e a categoria sugerida. Nada vai para o painel antes de você confirmar.</p>
+  <p>Quando algo não pôde ser identificado com segurança — por exemplo, um PDF que não mostra se o valor é entrada ou saída — o lançamento aparece destacado com o motivo. Nunca alteramos datas ou valores sem avisar.</p>
+
+  <h2>O que significam os selos “Calculado”, “Sugestão” e “Hipótese”?</h2>
+  <ul>
+    <li><strong>Calculado</strong>: resultado direto de somas e comparações dos seus lançamentos.</li>
+    <li><strong>Sugestão</strong>: classificação automática (por exemplo, a categoria) que você pode corrigir.</li>
+    <li><strong>Hipótese</strong>: padrão identificado que pode não ser verdade, como um gasto recorrente.</li>
+    <li><strong>Limite dos dados</strong>: algo que os seus arquivos não permitem saber, como o saldo quando o extrato não informa.</li>
+  </ul>
+
+  <h2>Por que transferências entre minhas contas não aparecem como gasto?</h2>
+  <p>Mover dinheiro da conta A para a conta B, ou aplicar e resgatar investimentos, não é ganhar nem gastar. O Zenith separa essas movimentações quando a descrição indica (por exemplo, “mesma titularidade”, “aplicação”) ou quando o mesmo valor sai de uma conta sua e entra em outra em até 3 dias. Você pode marcar ou desmarcar manualmente.</p>
+
+  <h2>Como funciona o saldo?</h2>
+  <p>Mostramos <strong>saldo</strong> apenas quando o próprio banco informa no extrato (OFX ou colunas/linhas de saldo). Se não houver, mostramos o <strong>resultado</strong> do período (entradas − saídas) e deixamos claro que não é saldo bancário.</p>
+
+  <h2>Como corrijo uma categoria?</h2>
+  <p>Abra o lançamento no Extrato inteligente, escolha a categoria e, se quiser, marque “usar sempre”. Isso cria uma regra que vale para lançamentos parecidos e para os próximos extratos. Você gerencia as regras em Categorias.</p>
+
+  <h2>De onde vêm os indicadores econômicos?</h2>
+  <p>Do Banco Central do Brasil, pelo Sistema Gerenciador de Séries Temporais (SGS), em dados abertos. Mostramos a data do último valor divulgado; não são cotações em tempo real.</p>
+
+  <h2>Meus dados estão seguros?</h2>
+  <p>Cada pessoa só acessa os próprios dados. Os arquivos originais ficam cifrados e sem endereço público, a conexão é protegida (HTTPS) e você pode exportar ou apagar tudo em Perfil e privacidade. Veja a <a href="{{ url_for('public.privacy') }}">política de privacidade</a>.</p>
+
+  <h2>O Zenith se conecta direto ao meu banco?</h2>
+  <p>Ainda não. A conexão automática só pode ser feita pelo Open Finance, com instituição autorizada e seu consentimento, e essa integração não está contratada. <strong>Nunca informe sua senha bancária</strong> — o Zenith jamais vai pedir.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base_public.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="empty" style="min-height:60vh">
+  {% include "partials/constellation.svg" %}
+  <span class="badge b-muted">Erro {{ code }}</span>
+  <h1>{{ title }}</h1>
+  <p>{{ text }}</p>
+  <div class="hero-actions" style="justify-content:center">
+    {% if current_user %}<a class="btn btn-primary" href="{{ url_for('app_pages.dashboard') }}">Voltar ao painel</a>
+    {% else %}<a class="btn btn-primary" href="{{ url_for('public.home') }}">Ir para o início</a>{% endif %}
+    <a class="btn btn-ghost" href="{{ url_for('public.help_page') }}">Ajuda</a>
+  </div>
+</section>
+{% endblock %}

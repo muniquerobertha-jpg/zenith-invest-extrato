@@ -1,0 +1,52 @@
+{% extends "base_app.html" %}
+{% from "partials/macros.html" import csrf with context %}
+{% block title %}Configurações{% endblock %}
+{% block crumb %}Configurações{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Configurações</h1><p>Contas, preferências de exibição e retenção de documentos.</p></div></div>
+<div class="grid g-main">
+  <section class="panel flush">
+    <div class="panel-head"><div><h2>{{ icon('landmark') }} Suas contas</h2><p>Criadas automaticamente a partir dos extratos ou manualmente. Renomeie para reconhecer melhor.</p></div></div>
+    {% for a in accounts %}
+    <form class="doc-row" method="post">{{ csrf() }}<input type="hidden" name="action" value="rename_account"><input type="hidden" name="account_id" value="{{ a.id }}">
+      <span class="doc-ic">{{ icon('wallet') }}</span>
+      <div style="min-width:0"><label class="sr-only" for="acc-{{ a.id }}">Nome da conta</label>
+        <input class="input input-sm" id="acc-{{ a.id }}" name="name" value="{{ a.name }}" maxlength="60">
+        <div class="meta" style="margin-top:.3rem">{{ a.institution or 'Instituição não identificada' }}{% if a.external_id %} · conta {{ a.external_id }}{% endif %} · {{ a.n }} lançamento(s)</div></div>
+      <button class="btn btn-soft btn-sm" type="submit">Salvar</button>
+    </form>
+    {% else %}<div class="empty" style="padding:1.6rem"><p>Nenhuma conta ainda. Elas aparecem quando você importa um extrato.</p></div>{% endfor %}
+    <form class="toolbar" method="post" style="border-top:1px solid var(--line);border-bottom:0">{{ csrf() }}<input type="hidden" name="action" value="add_account">
+      <input class="input input-sm" name="name" placeholder="Nome da nova conta" required maxlength="60" style="flex:1 1 180px" aria-label="Nome da nova conta">
+      <input class="input input-sm" name="institution" placeholder="Banco (opcional)" maxlength="60" style="flex:1 1 140px" aria-label="Banco">
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('plus') }} Adicionar conta</button>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('settings') }} Preferências</h2></div></div>
+    <form method="post" data-loading>{{ csrf() }}<input type="hidden" name="action" value="prefs">
+      <label class="switch" style="margin-bottom:1.2rem"><input type="checkbox" name="hide_values" value="1" {{ 'checked' if current_user['pref_hide_values'] }}><span>Abrir com valores ocultos (útil em lugares públicos). Passe o cursor ou toque para ver.</span></label>
+      <div class="field"><label for="retention">Guardar o arquivo original do extrato por</label>
+        <select class="select" id="retention" name="retention">
+          {% set cur = current_user['pref_retention_days'] %}
+          <option value="padrao" {{ 'selected' if cur is none }}>Padrão do serviço ({{ default_retention }} dias)</option>
+          <option value="0" {{ 'selected' if cur == 0 }}>Não guardar (apagar ao confirmar a importação)</option>
+          <option value="30" {{ 'selected' if cur == 30 }}>30 dias</option>
+          <option value="90" {{ 'selected' if cur == 90 }}>90 dias</option>
+          <option value="365" {{ 'selected' if cur == 365 }}>1 ano</option>
+        </select>
+        <span class="field-hint">Os lançamentos extraídos continuam disponíveis; só o arquivo original é apagado.</span></div>
+      <button class="btn btn-primary btn-block" type="submit"><span class="spinner"></span><span class="btn-label-idle">Salvar preferências</span></button>
+    </form>
+  </section>
+</div>
+<section class="panel">
+  <div class="panel-head"><div><h2>{{ icon('globe') }} Integrações</h2></div></div>
+  <div class="grid g-3">
+    <div class="alert-item"><span class="ic-wrap ic-warn">{{ icon('landmark') }}</span><div><strong>Open Finance</strong><p>Não contratado. Exige instituição autorizada pelo Banco Central e consentimento seu. Até lá, use a importação de arquivos.</p><span class="badge b-warn" style="margin-top:.4rem">Indisponível</span></div></div>
+    <div class="alert-item"><span class="ic-wrap ic-pos">{{ icon('database') }}</span><div><strong>Banco Central (SGS)</strong><p>Indicadores econômicos oficiais via API pública de dados abertos.</p><span class="badge b-fato" style="margin-top:.4rem">Ativo</span></div></div>
+    <div class="alert-item"><span class="ic-wrap {{ 'ic-pos' if ai_enabled else 'ic-info' }}">{{ icon('sparkles') }}</span><div><strong>IA generativa</strong><p>{% if ai_enabled %}Ativa para reescrever o resumo do painel a partir dos números calculados.{% else %}Desligada. O resumo e as explicações usam o motor de regras do Zenith. A IA opcional depende de chave de API contratada.{% endif %}</p>
+      <span class="badge {{ 'b-fato' if ai_enabled else 'b-muted' }}" style="margin-top:.4rem">{{ 'Ativa' if ai_enabled else 'Desligada' }}</span></div></div>
+  </div>
+</section>
+{% endblock %}

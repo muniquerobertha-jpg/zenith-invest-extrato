@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Entrar{% endblock %}
+{% block body %}
+<div class="auth">
+  {% include "auth/_side.html" %}
+  <main class="auth-form" id="conteudo">
+    <div class="auth-card reveal">
+      <a class="brand auth-brand-mobile" href="{{ url_for('public.home') }}">{% include "partials/logo.svg" %}<span>Zenith Invest<small>Extrato que qualquer um entende</small></span></a>
+      <h1>Bem-vindo de volta</h1>
+      <p>Entre para ver seu painel financeiro.</p>
+      {% if error %}<div class="notice error" role="alert" style="margin-bottom:1rem">{{ icon('alert') }}<div>{{ error }}</div></div>{% endif %}
+      <form method="post" data-loading novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="email">E-mail</label>
+          <input class="input" type="email" id="email" name="email" value="{{ email }}" autocomplete="email" required autofocus>
+        </div>
+        <div class="field">
+          <label for="password">Senha</label>
+          <div class="pw-wrap">
+            <input class="input" type="password" id="password" name="password" autocomplete="current-password" required>
+            <button class="pw-toggle" type="button" aria-label="Mostrar senha">{{ icon('eye') }}</button>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block btn-lg" type="submit"><span class="spinner"></span><span class="btn-label-idle">Entrar</span></button>
+      </form>
+      <p class="muted small" style="margin-top:1.4rem;text-align:center">Ainda não tem conta? <a href="{{ url_for('auth.register') }}">Criar conta gratuita</a></p>
+      <p class="dim xs" style="margin-top:.6rem;text-align:center">{{ icon('lock') }} Conexão protegida · Sessão expira após inatividade</p>
+    </div>
+  </main>
+</div>
+{% endblock %}

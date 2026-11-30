@@ -1,0 +1,44 @@
+{% extends "base_public.html" %}
+{% block title %}Privacidade e LGPD{% endblock %}
+{% block content %}
+<div class="prose">
+  <h1>Política de privacidade</h1>
+  <p class="dim small">Versão 2026-11 · Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018)</p>
+
+  <h2>1. Quais dados tratamos</h2>
+  <ul>
+    <li><strong>Cadastro</strong>: nome, e-mail e senha (guardada apenas como hash scrypt, nunca em texto).</li>
+    <li><strong>Extratos que você envia</strong>: o arquivo original (cifrado) e os lançamentos extraídos dele — datas, descrições, valores, saldos e identificação da conta informada no arquivo.</li>
+    <li><strong>Suas escolhas</strong>: categorias, regras, observações e preferências.</li>
+    <li><strong>Registros de segurança</strong>: ações como login e exportação, sem valores financeiros.</li>
+  </ul>
+  <p><strong>Não tratamos</strong> senhas bancárias, tokens, números de cartão ou credenciais de acesso ao banco.</p>
+
+  <h2>2. Para que usamos</h2>
+  <p>Exclusivamente para gerar as informações que você vê no Zenith Invest: painel, extrato, análises, alertas e relatórios. Não vendemos, alugamos ou compartilhamos seus dados para publicidade.</p>
+
+  <h2>3. Base legal</h2>
+  <p>Consentimento (art. 7º, I) registrado no cadastro e execução do serviço solicitado por você (art. 7º, V). Você pode revogar o consentimento a qualquer momento excluindo sua conta.</p>
+
+  <h2>4. Compartilhamento</h2>
+  <p>Os dados ficam na pasta privada da conta do provedor de hospedagem usado para operar o serviço. Os indicadores econômicos são consultados no Banco Central sem envio de qualquer dado seu. Se o recurso opcional de IA generativa estiver ativo, apenas frases agregadas já calculadas (sem descrições de lançamentos, nome ou conta) são enviadas ao provedor de IA para reescrita do resumo.</p>
+
+  <h2>5. Segurança</h2>
+  <ul>
+    <li>Conexão cifrada (HTTPS) e cookies de sessão protegidos.</li>
+    <li>Arquivos originais cifrados (AES com autenticação) e guardados fora de qualquer endereço público.</li>
+    <li>Isolamento: cada consulta filtra pelos dados do próprio usuário.</li>
+    <li>Limites de envio, verificação do tipo real do arquivo e bloqueio de arquivos executáveis ou com macros.</li>
+    <li>Registros técnicos sem valores financeiros.</li>
+  </ul>
+
+  <h2>6. Retenção</h2>
+  <p>O arquivo original é apagado automaticamente após 90 dias (ou no prazo que você escolher, inclusive imediatamente após a importação). Os lançamentos extraídos ficam até você excluí-los, excluir o documento ou excluir sua conta.</p>
+
+  <h2>7. Seus direitos</h2>
+  <p>Em <strong>Perfil e privacidade</strong> você pode: confirmar e acessar seus dados, corrigi-los, exportá-los (portabilidade), excluir documentos e lançamentos e excluir a conta com todos os dados de forma definitiva.</p>
+
+  <h2>8. Contato</h2>
+  <p>Dúvidas sobre privacidade podem ser enviadas ao responsável pelo projeto Zenith Invest pelo canal informado na página do repositório.</p>
+</div>
+{% endblock %}

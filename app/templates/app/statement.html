@@ -1,0 +1,104 @@
+{% extends "base_app.html" %}
+{% from "partials/macros.html" import period_bar, amount, cat_pill with context %}
+{% block title %}Extrato inteligente{% endblock %}
+{% block crumb %}Extrato inteligente{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Extrato inteligente</h1><p>Cada lançamento com a descrição original do banco e uma versão em palavras simples. Toque em um lançamento para ver detalhes e corrigir a categoria.</p></div>
+  {% if has_any %}
+  <div class="actions">
+    <a class="btn btn-ghost" href="{{ url_for('transactions.export_csv', periodo=per.preset, inicio=request.args.get('inicio'), fim=request.args.get('fim'), **keep) }}">{{ icon('download') }} Exportar CSV</a>
+  </div>
+  {% endif %}
+</div>
+{% if not has_any %}
+<section class="panel empty">{% include "partials/constellation.svg" %}<h2>Nenhum lançamento confirmado ainda</h2>
+  <p>Importe e confirme um extrato para ver suas movimentações aqui.</p>
+  <a class="btn btn-primary" href="{{ url_for('imports.upload') }}">{{ icon('upload') }} Importar extrato</a></section>
+{% else %}
+{{ period_bar(per, 'transactions.statement', keep) }}
+<section class="panel flush">
+  <form class="toolbar" method="get" role="search">
+    <input type="hidden" name="periodo" value="{{ per.preset if per.preset != 'personalizado' else '' }}">
+    {% if request.args.get('inicio') %}<input type="hidden" name="inicio" value="{{ request.args.get('inicio') }}">{% endif %}
+    {% if request.args.get('fim') %}<input type="hidden" name="fim" value="{{ request.args.get('fim') }}">{% endif %}
+    <div class="search">{{ icon('search') }}<label class="sr-only" for="q">Pesquisar</label>
+      <input class="input" id="q" name="q" value="{{ f.q }}" placeholder="Pesquisar por descrição, estabelecimento ou observação"></div>
+    <label class="sr-only" for="tipo">Tipo</label>
+    <select class="select select-sm" id="tipo" name="tipo" data-autosubmit style="width:auto">
+      <option value="">Todos os tipos</option>
+      <option value="entrada" {{ 'selected' if f.tipo == 'entrada' }}>Entradas</option>
+      <option value="saida" {{ 'selected' if f.tipo == 'saida' }}>Saídas</option>
+      <option value="transferencia" {{ 'selected' if f.tipo == 'transferencia' }}>Transferências próprias</option>
+    </select>
+    <label class="sr-only" for="categoria">Categoria</label>
+    <select class="select select-sm" id="categoria" name="categoria" data-autosubmit style="width:auto">
+      <option value="">Todas as categorias</option>
+      {% for k, c in CATEGORIES.items() %}<option value="{{ k }}" {{ 'selected' if f.categoria == k }}>{{ c[0] }}</option>{% endfor %}
+    </select>
+    {% if accounts|length > 1 %}
+    <label class="sr-only" for="conta">Conta</label>
+    <select class="select select-sm" id="conta" name="conta" data-autosubmit style="width:auto">
+      <option value="">Todas as contas</option>
+      {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if f.conta == a.id|string }}>{{ a.name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <label class="sr-only" for="documento">Documento</label>
+    <select class="select select-sm" id="documento" name="documento" data-autosubmit style="width:auto">
+      <option value="">Todos os documentos</option>
+      {% for d in docs %}<option value="{{ d.id }}" {{ 'selected' if f.documento == d.id|string }}>{{ d.original_name[:32] }}</option>{% endfor %}
+    </select>
+    <label class="sr-only" for="ordenar">Ordenar</label>
+    <select class="select select-sm" id="ordenar" name="ordenar" data-autosubmit style="width:auto">
+      <option value="data_desc" {{ 'selected' if f.ordenar in ('', 'data_desc') }}>Mais recentes</option>
+      <option value="data_asc" {{ 'selected' if f.ordenar == 'data_asc' }}>Mais antigos</option>
+      <option value="valor_desc" {{ 'selected' if f.ordenar == 'valor_desc' }}>Maior valor</option>
+      <option value="valor_asc" {{ 'selected' if f.ordenar == 'valor_asc' }}>Menor valor</option>
+      <option value="descricao" {{ 'selected' if f.ordenar == 'descricao' }}>Descrição (A–Z)</option>
+    </select>
+    {% if f.filtro %}<input type="hidden" name="filtro" value="{{ f.filtro }}">{% endif %}
+    <button class="btn btn-soft btn-sm" type="submit">{{ icon('filter') }} Filtrar</button>
+    {% if keep %}<a class="btn btn-ghost btn-sm" href="{{ url_for('transactions.statement', periodo=per.preset) }}">Limpar</a>{% endif %}
+  </form>
+  <div class="summary-strip">
+    <span><strong>{{ total[0] }}</strong> lançamento(s)</span>
+    <span>Entradas <strong class="pos money-sensitive">{{ total[1]|brl }}</strong></span>
+    <span>Saídas <strong class="money-sensitive">{{ total[2]|brl }}</strong></span>
+    <span>Resultado <strong class="money-sensitive">{{ (total[1]-total[2])|brl(signed=True) }}</strong></span>
+    {% if f.filtro == 'dups' %}<span class="badge b-warn">Mostrando possíveis duplicidades</span>{% elif f.filtro == 'lowconf' %}<span class="badge b-sugestao">Mostrando categorias com baixa confiança</span>{% endif %}
+  </div>
+  <div class="table-wrap">
+    <table class="table responsive">
+      <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Conta · origem</th><th class="r">Valor</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr class="{{ 'has-issue' if r.duplicate_of }}">
+        <td class="c-date nowrap">{{ r.date|brdate }}</td>
+        <td class="c-desc"><a class="row-link" href="{{ url_for('transactions.detail', tx_id=r.id) }}">
+          <div class="desc-main">{{ r.description_simple or r.description_original }}
+            {% if r.is_transfer %}<span class="badge b-muted">{{ icon('transfer') }} transferência própria</span>{% endif %}
+            {% if r.duplicate_of %}<span class="badge b-warn">possível duplicidade</span>{% endif %}</div>
+          <div class="desc-orig">{{ r.description_original }}</div></a></td>
+        <td class="c-cat">{{ cat_pill(r.category, r.category_source, r.category_confidence) }}</td>
+        <td class="c-hide small muted">{{ r.account_name or '—' }}<div class="xs dim">{{ (r.doc_name or '')[:28] }}</div></td>
+        <td class="c-amount r">{{ amount(r.amount_cents, r.is_transfer) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5"><div class="empty" style="padding:2rem"><p>Nenhum lançamento encontrado com esses filtros.</p></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <div class="pager">
+    <span>Página {{ page }} de {{ pages }}</span>
+    <div style="display:flex;gap:.4rem">
+      {% set args = dict(request.args) %}
+      {% if page > 1 %}{% set _ = args.update({'pagina': page-1}) %}<a class="btn btn-ghost btn-sm" href="{{ url_for('transactions.statement', **args) }}">Anterior</a>{% endif %}
+      {% if page < pages %}{% set _ = args.update({'pagina': page+1}) %}<a class="btn btn-ghost btn-sm" href="{{ url_for('transactions.statement', **args) }}">Próxima</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

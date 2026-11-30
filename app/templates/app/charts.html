@@ -1,0 +1,66 @@
+{% extends "base_app.html" %}
+{% from "partials/macros.html" import period_bar, delta with context %}
+{% block title %}Gráficos e comparativos{% endblock %}
+{% block crumb %}Gráficos e comparativos{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Gráficos e comparativos</h1><p>Passe o cursor (ou toque) nos gráficos para ver os valores. Clique nas legendas para mostrar ou esconder séries.</p></div>
+  {{ period_bar(per, 'analysis.charts') }}
+</div>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>{{ icon('bar') }} Entradas versus saídas</h2><p>Por mês</p></div></div>
+  <div class="chart tall" id="g-months" data-chart="months-bars"></div>
+</section>
+
+<div class="grid g-2">
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('line') }} Evolução do saldo</h2><p>{{ series.note }}</p></div>
+      <span class="badge {{ 'b-fato' if series.kind == 'saldo_informado' else 'b-limite' }}">{{ 'Saldo do banco' if series.kind == 'saldo_informado' else 'Resultado acumulado' }}</span></div>
+    <div class="chart" id="g-series" data-chart="series-line" data-height="400"></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('pie') }} Despesas por categoria</h2></div></div>
+    <div class="donut-wrap"><div class="chart short" id="g-cats" data-chart="cats-donut" style="max-width:220px;width:100%"></div>
+      <div class="legend-col" id="g-cats-h" data-chart="cats-hbars"></div></div>
+  </section>
+</div>
+
+<div class="grid g-2">
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('calendar') }} Evolução mensal do resultado</h2></div></div>
+    <div class="chart" id="g-res" data-chart="months-result"></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('repeat') }} Gastos recorrentes</h2><p>Valor típico por mês</p></div><span class="badge b-hipotese">Por padrão</span></div>
+    {% if rec %}<div id="g-rec" data-chart="rec-hbars"></div>{% else %}<p class="muted">Precisamos de pelo menos dois meses de extrato.</p>{% endif %}
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>{{ icon('layers') }} Comparar dois meses</h2><p>Despesas por categoria lado a lado</p></div></div>
+  {% if months_all|length >= 2 %}
+  <form class="period-bar" method="get" style="margin-bottom:1rem">
+    <input type="hidden" name="periodo" value="{{ per.preset }}">
+    <label class="label" for="mes_a">Mês</label>
+    <select class="select select-sm" id="mes_a" name="mes_a" data-autosubmit style="width:auto">{% for m in months_all|reverse %}<option value="{{ m.month }}" {{ 'selected' if m.month == mes_a }}>{{ month_label(m.month, True) }}</option>{% endfor %}</select>
+    <label class="label" for="mes_b">comparado com</label>
+    <select class="select select-sm" id="mes_b" name="mes_b" data-autosubmit style="width:auto">{% for m in months_all|reverse %}<option value="{{ m.month }}" {{ 'selected' if m.month == mes_b }}>{{ month_label(m.month, True) }}</option>{% endfor %}</select>
+    <noscript><button class="btn btn-soft btn-sm">Comparar</button></noscript>
+  </form>
+  {% if comp %}
+  <div class="grid g-3" style="margin-bottom:1rem">
+    <div class="kpi"><div class="kpi-label">Entradas</div><div class="v money-sensitive">{{ comp.income.now|brl }}</div><div class="xs dim">antes {{ comp.income.before|brl }} {{ delta(comp.income, invert=True) }}</div></div>
+    <div class="kpi"><div class="kpi-label">Saídas</div><div class="v money-sensitive">{{ comp.expenses.now|brl }}</div><div class="xs dim">antes {{ comp.expenses.before|brl }} {{ delta(comp.expenses) }}</div></div>
+    <div class="kpi"><div class="kpi-label">Resultado</div><div class="v money-sensitive">{{ comp.result.now|brl(signed=True) }}</div><div class="xs dim">antes {{ comp.result.before|brl(signed=True) }}</div></div>
+  </div>
+  <div class="chart tall" id="g-comp" data-chart="comp-bars"></div>
+  {% endif %}
+  {% else %}<p class="muted">Importe extratos de pelo menos dois meses para comparar.</p>{% endif %}
+</section>
+<section class="panel">
+  <div class="panel-head"><div><h2>{{ icon('landmark') }} Indicadores econômicos</h2><p>Selic, CDI, inflação e câmbio com gráficos históricos oficiais</p></div>
+    <a class="btn btn-soft btn-sm" href="{{ url_for('indicators.page') }}">Abrir indicadores {{ icon('arrowright') }}</a></div>
+</section>
+{{ charts }}
+{% endblock %}

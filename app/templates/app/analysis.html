@@ -1,0 +1,104 @@
+{% extends "base_app.html" %}
+{% from "partials/macros.html" import period_bar, delta with context %}
+{% block title %}Análise financeira{% endblock %}
+{% block crumb %}Análise financeira · {{ per.label }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Análise financeira</h1><p>Como seu dinheiro se comportou {{ per.label }}. Todos os números podem ser conferidos no extrato.</p></div>
+  {{ period_bar(per, 'analysis.analysis') }}
+</div>
+
+<div class="grid g-4">
+  {% for i in indicators %}
+  <div class="panel">
+    <div class="kpi-label">{{ i.label }}</div>
+    <div class="kpi-value {{ {'pos':'pos','neg':'neg','neu':''}[i.tone] }}" style="font-size:1.8rem">{{ i.value|num(1) if i.unit == '%' else i.value }}{{ i.unit }}</div>
+    <p class="xs dim">{{ i.explain }}</p>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="grid g-2">
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('up') }} Evolução das receitas</h2><p>Média mensal: <span class="money-sensitive">{{ avg_inc|brl }}</span></p></div></div>
+    <div class="chart" id="c-inc" data-chart="months-lines" data-field="income"></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('down') }} Evolução das despesas</h2><p>Média mensal: <span class="money-sensitive">{{ avg_exp|brl }}</span></p></div></div>
+    <div class="chart" id="c-exp" data-chart="months-lines" data-field="expenses"></div>
+  </section>
+</div>
+
+<section class="panel flush">
+  <div class="panel-head"><div><h2>{{ icon('calendar') }} Resultado mensal</h2><p>Entradas menos saídas em cada mês, sem transferências próprias</p></div></div>
+  <div style="padding:0 1.25rem"><div class="chart short" id="c-res" data-chart="months-result"></div></div>
+  <div class="table-wrap" style="margin-top:1rem">
+    <table class="table">
+      <thead><tr><th>Mês</th><th class="r">Entradas</th><th class="r">Saídas</th><th class="r">Resultado</th><th class="r">Lançamentos</th></tr></thead>
+      <tbody>
+        {% for m in months|reverse %}
+        <tr><td>{{ month_label(m.month, True)|capitalize }}</td><td class="r amount in money-sensitive">{{ m.income|brl }}</td><td class="r amount money-sensitive">{{ m.expenses|brl }}</td>
+          <td class="r amount money-sensitive {{ 'pos' if m.result >= 0 else 'neg' }}">{{ m.result|brl(signed=True) }}</td><td class="r dim">{{ m.count }}</td></tr>
+        {% endfor %}
+        <tr><td><strong>Total</strong></td><td class="r amount in money-sensitive">{{ t.income|brl }}</td><td class="r amount money-sensitive">{{ t.expenses|brl }}</td>
+          <td class="r amount money-sensitive {{ 'pos' if t.result >= 0 else 'neg' }}">{{ t.result|brl(signed=True) }}</td><td class="r dim">{{ t.count }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="grid g-2">
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('pie') }} Gastos por categoria</h2></div></div>
+    <div id="c-cath" data-chart="cats-hbars"></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('layers') }} Despesas fixas e variáveis</h2><p>Fixas: moradia, educação, assinaturas, serviços e gastos recorrentes</p></div><span class="badge b-hipotese">Estimativa</span></div>
+    <div class="donut-wrap">
+      <div class="chart short" id="c-fv" data-chart="fv-donut" style="max-width:220px;width:100%"></div>
+      <div class="rank legend-col">
+        <div class="rank-row"><span class="cat-dot" style="background:#6D6BFF"></span><span class="name">Fixas</span><span class="val money-sensitive">{{ fv.fixed|brl }}</span></div>
+        <div class="rank-row"><span class="cat-dot" style="background:#2ED3C0"></span><span class="name">Variáveis</span><span class="val money-sensitive">{{ fv.variable|brl }}</span></div>
+        <p class="xs dim" style="padding:.4rem .5rem">Despesas fixas costumam se repetir todo mês; as variáveis são onde há mais espaço para ajustes.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="grid g-2">
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('repeat') }} Gastos recorrentes</h2><p>Mesma descrição em pelo menos dois meses, com valor parecido (±15%)</p></div><span class="badge b-hipotese">Identificação por padrão</span></div>
+    {% if rec %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Gasto</th><th>Meses</th><th class="r">Típico</th><th class="r">Último</th></tr></thead>
+      <tbody>{% for r in rec %}
+        <tr><td><div class="desc-main">{{ r.name }}</div><div class="xs dim">{{ r.category_label }} · por volta do dia {{ r.day_hint }}</div></td><td>{{ r.months }}</td>
+          <td class="r amount money-sensitive">{{ r.typical|brl }}</td><td class="r small dim">{{ r.last_date|brdate }}</td></tr>
+      {% endfor %}</tbody></table></div>
+    <p class="small muted" style="margin-top:.8rem">Somando, são cerca de <strong class="money-sensitive">{{ rec|sum(attribute='typical')|brl }}</strong> por mês em gastos que se repetem.</p>
+    {% else %}<p class="muted">Precisamos de extratos de pelo menos dois meses para identificar gastos recorrentes.</p>{% endif %}
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('zap') }} Alterações relevantes</h2><p>Categorias que mudaram bastante entre os dois últimos meses</p></div></div>
+    {% if changes %}
+    <div class="rank">{% for c in changes %}
+      <div class="rank-row"><span class="cat-dot" style="background:{{ c.color }}"></span>
+        <span style="min-width:0"><span class="name" style="display:block">{{ c.label }}</span><span class="meta money-sensitive">{{ c.before|brl }} → {{ c.now|brl }}</span></span>
+        <span class="val">{{ delta(c) }}</span></div>
+    {% endfor %}</div>
+    {% else %}<p class="muted">Sem mudanças relevantes (acima de R$ 50 e 25%) entre os dois últimos meses.</p>{% endif %}
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>{{ icon('down') }} Maiores despesas do período</h2></div></div>
+  <div class="rank">{% for x in top %}
+    <a class="rank-row" href="{{ url_for('transactions.detail', tx_id=x.id) }}">
+      <span class="cat-icon" style="background:{{ x.category|catcolor }}22;color:{{ x.category|catcolor }}">{{ icon(x.category|caticon) }}</span>
+      <span style="min-width:0"><span class="name" style="display:block">{{ x.description_simple or x.description_original }}</span><span class="meta">{{ x.date|brdate }} · {{ x.category|catlabel }}</span></span>
+      <span class="val money-sensitive">{{ (-x.amount_cents)|brl }}</span></a>
+  {% else %}<p class="muted">Sem despesas.</p>{% endfor %}</div>
+</section>
+<p class="xs dim">Como calculamos: entradas e saídas excluem transferências entre suas contas e aplicações/resgates. Valores somados em centavos inteiros, sem arredondamentos intermediários.</p>
+{{ charts }}
+{% endblock %}

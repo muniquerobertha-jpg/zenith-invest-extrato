@@ -1,0 +1,27 @@
+{% extends "base_app.html" %}
+{% block title %}Painel{% endblock %}
+{% block crumb %}Painel{% endblock %}
+{% block content %}
+{% if pending %}
+<div class="notice warn">{{ icon('alert') }}<div><strong>Você tem {{ pending|length }} importação(ões) aguardando revisão</strong>
+  Os lançamentos só aparecem no painel depois que você confirmar. <a href="{{ url_for('imports.review', doc_id=pending[0]['id']) }}">Revisar agora →</a></div></div>
+{% endif %}
+<section class="panel empty reveal">
+  {% include "partials/constellation.svg" %}
+  <h2>Olá, {{ current_user['name'].split(' ')[0] }}. Seu céu financeiro ainda está vazio.</h2>
+  <p>O painel mostra apenas números calculados a partir dos seus extratos — nada de valores de exemplo. Importe o primeiro arquivo para começar.</p>
+  <div class="hero-actions" style="justify-content:center;margin-top:.4rem">
+    <a class="btn btn-primary btn-lg" href="{{ url_for('imports.upload') }}">{{ icon('upload') }} Importar meu primeiro extrato</a>
+    <a class="btn btn-ghost btn-lg" href="{{ url_for('public.help_page') }}#exportar">Como baixo o extrato do banco?</a>
+  </div>
+  <div class="onboard">
+    <div class="step"><h3>Exporte do banco</h3><p>OFX é o formato mais preciso. CSV, XLSX e PDF também funcionam.</p></div>
+    <div class="step"><h3>Revise a leitura</h3><p>Mostramos o que foi entendido e o que precisa da sua confirmação.</p></div>
+    <div class="step"><h3>Explore</h3><p>Painel, gráficos, recorrências, alertas e relatórios aparecem aqui.</p></div>
+  </div>
+</section>
+<section class="panel">
+  <div class="panel-head"><div><h2>{{ icon('info') }} Sobre conexão automática com bancos</h2></div></div>
+  <p class="muted">A conexão direta com contas bancárias só pode ser feita pelo <strong>Open Finance</strong>, por meio de uma instituição autorizada pelo Banco Central e com o seu consentimento. Essa integração <strong>ainda não está contratada</strong> no Zenith Invest; por isso, a forma de trazer seus dados é importar o arquivo do extrato. Nunca peça nem informe sua senha bancária a terceiros.</p>
+</section>
+{% endblock %}

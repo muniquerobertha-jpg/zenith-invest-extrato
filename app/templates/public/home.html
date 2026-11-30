@@ -1,0 +1,71 @@
+{% extends "base_public.html" %}
+{% block title %}Entenda seu extrato{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="reveal">
+    <span class="eyebrow"><span class="dot"></span>Hacklab Glina 2026 · Desafio 03</span>
+    <h1>Seu extrato, <em>finalmente</em> em linguagem de gente.</h1>
+    <p class="lead">Envie o extrato do seu banco em OFX, CSV, planilha ou PDF. O Zenith Invest lê cada lançamento, traduz os códigos do banco e mostra quanto entrou, quanto saiu e para onde foi o seu dinheiro — sem inventar nenhum número.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-lg" href="{{ url_for('public.start') }}">{{ icon('upload') }} Começar com meu extrato</a>
+      <a class="btn btn-ghost btn-lg" href="#como-funciona">Ver como funciona</a>
+    </div>
+    <div class="hero-trust">
+      <span>{{ icon('lock') }} Não pedimos senha do banco</span>
+      <span>{{ icon('shield') }} Arquivos cifrados e privados</span>
+      <span>{{ icon('checkcircle') }} Você revisa antes de salvar</span>
+    </div>
+  </div>
+  <div class="hero-art reveal">
+    <div class="translate-card">
+      <div class="panel-head" style="margin-bottom:.4rem">
+        <div><h2>{{ icon('sparkles') }} Tradução de lançamentos</h2><p>Exemplos ilustrativos de como os códigos do banco viram frases simples</p></div>
+      </div>
+      <div class="translate-row"><span class="raw">PIX ENV 14/10 MARIA S OLIVEIRA</span><span class="arrow dim">{{ icon('arrowright') }}</span><span class="clear">Pix enviado para Maria S Oliveira<small>Transferência · saída</small></span></div>
+      <div class="translate-row"><span class="raw">TAR PACOTE SERVICOS 10/2026</span><span class="arrow dim">{{ icon('arrowright') }}</span><span class="clear">Tarifa mensal do pacote de serviços do banco<small>Impostos e tarifas</small></span></div>
+      <div class="translate-row"><span class="raw">COMPRA CARTAO DEB MC SUPERMERC BOM PRECO</span><span class="arrow dim">{{ icon('arrowright') }}</span><span class="clear">Compra no cartão — Supermerc Bom Preco<small>Alimentação · sugestão</small></span></div>
+      <div class="translate-row"><span class="raw">APLICACAO CDB DI</span><span class="arrow dim">{{ icon('arrowright') }}</span><span class="clear">Dinheiro aplicado em investimento<small>Não é gasto: é dinheiro guardado</small></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="o-que-voce-ve">
+  <div class="section-head">
+    <h2>O que você passa a enxergar</h2>
+    <p class="muted">Tudo calculado a partir dos lançamentos que você importou e confirmou. Quando algo é estimativa ou sugestão, a tela diz.</p>
+  </div>
+  <div class="features">
+    <div class="feature"><div class="f-ic">{{ icon('wallet', 'lg') }}</div><h3>Entradas, saídas e o que sobrou</h3><p>Totais do período com precisão de centavos, separando transferências entre suas contas e aplicações, que não são gasto.</p></div>
+    <div class="feature"><div class="f-ic">{{ icon('pie', 'lg') }}</div><h3>Para onde o dinheiro vai</h3><p>Gastos por categoria, maiores despesas e a evolução mês a mês em gráficos interativos.</p></div>
+    <div class="feature"><div class="f-ic">{{ icon('repeat', 'lg') }}</div><h3>Gastos que se repetem</h3><p>Assinaturas, contas e mensalidades identificadas automaticamente, com o valor típico de cada mês.</p></div>
+    <div class="feature"><div class="f-ic">{{ icon('bell', 'lg') }}</div><h3>Alertas que importam</h3><p>Gasto fora do seu padrão, mês no vermelho, tarifas e possíveis duplicidades.</p></div>
+    <div class="feature"><div class="f-ic">{{ icon('landmark', 'lg') }}</div><h3>Economia sem economês</h3><p>Selic, CDI, IPCA, IGP-M, dólar e euro direto do Banco Central, explicados e ligados ao seu bolso.</p></div>
+    <div class="feature"><div class="f-ic">{{ icon('file', 'lg') }}</div><h3>Relatórios prontos</h3><p>Resumo mensal, categorias, comparativos e histórico em PDF ou CSV, com período e origem dos dados.</p></div>
+  </div>
+</section>
+
+<section class="section" id="como-funciona">
+  <div class="section-head">
+    <h2>Como funciona</h2>
+    <p class="muted">Quatro passos. Nenhum dado entra no seu painel sem passar pela sua revisão.</p>
+  </div>
+  <div class="steps">
+    <div class="step"><h3>Baixe o extrato</h3><p>No app ou site do seu banco, exporte o extrato em OFX, CSV, XLSX ou PDF.</p></div>
+    <div class="step"><h3>Envie para o Zenith</h3><p>Identificamos o formato, lemos datas, descrições, valores e saldos. PDFs digitalizados passam por OCR.</p></div>
+    <div class="step"><h3>Revise</h3><p>Confira o que foi lido, ajuste categorias e veja avisos sobre qualquer dado incerto ou repetido.</p></div>
+    <div class="step"><h3>Entenda</h3><p>Painel, análises e relatórios em linguagem simples, atualizados com o que você confirmou.</p></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="grid g-3">
+    <div class="panel"><div class="stat"><span class="ic-wrap ic-pri">{{ icon('lock', 'lg') }}</span><div><h3>Privado por padrão</h3><p class="muted small">Cada pessoa só vê os próprios dados. Documentos ficam cifrados, fora de qualquer endereço público.</p></div></div></div>
+    <div class="panel"><div class="stat"><span class="ic-wrap ic-pos">{{ icon('scale', 'lg') }}</span><div><h3>Cálculos verificáveis</h3><p class="muted small">Valores em centavos inteiros, sem arredondamentos escondidos. Cada número pode ser rastreado até o lançamento.</p></div></div></div>
+    <div class="panel"><div class="stat"><span class="ic-wrap ic-warn">{{ icon('shield', 'lg') }}</span><div><h3>Você no controle (LGPD)</h3><p class="muted small">Exporte tudo, apague documentos ou a conta inteira quando quiser. Retenção configurável.</p></div></div></div>
+  </div>
+  <div class="cta-band">
+    <div><h2 style="font-size:1.5rem">Pronto para entender seu dinheiro?</h2><p class="muted">Crie sua conta gratuita e importe o primeiro extrato em menos de um minuto.</p></div>
+    <a class="btn btn-primary btn-lg" href="{{ url_for('public.start') }}">Criar conta {{ icon('arrowright') }}</a>
+  </div>
+</section>
+{% endblock %}
