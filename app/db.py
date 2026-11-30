@@ -127,10 +127,12 @@ def now_iso() -> str:
 
 
 def connect(path) -> sqlite3.Connection:
+    # Diário no modo padrão (DELETE), e não WAL: o WAL depende de memória compartilhada
+    # e não funciona em sistemas de arquivos de rede, como o do PythonAnywhere.
+    # O modo do diário fica gravado no arquivo e é ajustado uma vez em init_db().
     conn = sqlite3.connect(str(path), detect_types=0, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
     return conn
 
 
@@ -151,6 +153,20 @@ def init_db(path) -> None:
 
     conn = connect(path)
     try:
+        # Bancos criados por versões anteriores estão em WAL. A conversão aplica o
+        # conteúdo do arquivo -wal ao banco principal, sem apagar nem recriar dados.
+        if conn.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal":
+            # O SQLite só troca o modo com acesso exclusivo: com outra conexão aberta,
+            # ele recusa sem alterar nada. Nesse caso, paramos com uma mensagem clara.
+            try:
+                novo = conn.execute("PRAGMA journal_mode = DELETE").fetchone()[0].lower()
+            except sqlite3.OperationalError:
+                novo = "wal"
+            if novo != "delete":
+                raise RuntimeError(
+                    "O banco ainda está em modo WAL e não pôde ser convertido porque há outra conexão aberta. "
+                    "Desative o web app e execute: python deploy/converter_banco.py --executar"
+                )
         conn.executescript(SCHEMA)
         conn.commit()
     finally:

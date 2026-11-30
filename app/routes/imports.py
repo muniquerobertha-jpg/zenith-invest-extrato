@@ -1,7 +1,7 @@
 import json
 from datetime import date
 
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for
 from werkzeug.utils import secure_filename
 
 from ..db import audit, get_db, now_iso
@@ -53,8 +53,9 @@ def upload():
                           "max_pages": current_app.config["MAX_PDF_PAGES"],
                           "max_ocr_pages": current_app.config["MAX_OCR_PAGES"]}
                 try:
-                    doc_id = svc.stage_document(uid, db.execute("SELECT name FROM users WHERE id=?", (uid,)).fetchone()["name"],
-                                                filename, data, account_id=account_id, limits=limits, store=save_encrypted)
+                    # O usuário já foi carregado e validado pelo login_required (g.user).
+                    doc_id = svc.stage_document(uid, g.user["name"], filename, data,
+                                                account_id=account_id, limits=limits, store=save_encrypted)
                     audit(uid, "documento_enviado")
                     return redirect(url_for("imports.review", doc_id=doc_id))
                 except svc.DuplicateDocument as dup:
