@@ -44,8 +44,15 @@ Esses lançamentos ainda não entram nos números abaixo. <a href="{{ url_for('i
       <div class="chart" id="c-series" data-chart="series-line" data-height="160"></div>
       <p class="xs dim">{{ series.note }}</p>
     </div>
-    {% if t.transfers_in or t.transfers_out %}
-    <p class="xs dim" style="margin-top:.9rem">{{ icon('transfer') }} Fora dos totais: {{ t.transfers_out|brl }} enviados e {{ t.transfers_in|brl }} recebidos entre suas contas ou investimentos.</p>
+    {% if t.invest_out or t.invest_in or t.own_out or t.own_in %}
+    <div class="grid g-2" style="margin-top:.9rem;gap:.75rem">
+      <div class="kpi"><div class="kpi-label"><span class="ic-wrap ic-pos">{{ icon('piggy') }}</span>Investimentos</div>
+        <div class="v money-sensitive" style="font-size:1.05rem">{{ t.invest_out|brl }} aplicados</div>
+        <div class="xs dim">{{ t.invest_in|brl }} resgatados · fora das saídas</div></div>
+      <div class="kpi"><div class="kpi-label"><span class="ic-wrap ic-info">{{ icon('transfer') }}</span>Entre suas contas</div>
+        <div class="v money-sensitive" style="font-size:1.05rem">{{ t.own_out|brl }} enviados</div>
+        <div class="xs dim">{{ t.own_in|brl }} recebidos · fora dos totais</div></div>
+    </div>
     {% endif %}
   </section>
 

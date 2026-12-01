@@ -28,9 +28,11 @@ def dashboard_context(uid: int, per: dict) -> dict:
     prev = an.load(uid, per["prev"]) if per["prev"] else []
     comparison = an.compare(txs, prev) if per["prev"] and prev else None
     series = an.balance_series(uid, txs)
+    alerts = an.alerts(txs, months, uid)
     return {"t": t, "months": months, "cats": cats, "rec": rec, "balance": balance, "comparison": comparison,
-            "series": series, "top": an.top_expenses(txs, 6), "alerts": an.alerts(txs, months, uid),
-            "summary": narrative.summary(t, cats, months, rec, balance, per["label"]), "txs": txs}
+            "series": series, "top": an.top_expenses(txs, 6), "alerts": alerts,
+            "summary": narrative.summary(t, cats, months, rec, balance, per["label"], comparison, series, len(alerts)),
+            "txs": txs}
 
 
 @bp.get("/painel")
