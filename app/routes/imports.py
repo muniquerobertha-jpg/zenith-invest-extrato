@@ -77,6 +77,8 @@ def review(doc_id: int):
     uid = current_user_id()
     db = get_db()
     doc = _doc(uid, doc_id)
+    if doc["status"] == "confirmado":
+        return _done_page(uid, doc)
     if doc["status"] != "revisao":
         return redirect(url_for("transactions.statement", documento=doc_id))
     if request.method == "POST":
@@ -100,8 +102,64 @@ def review(doc_id: int):
     account = db.execute("SELECT * FROM accounts WHERE id=? AND user_id=?", (doc["account_id"], uid)).fetchone() if doc["account_id"] else None
     accounts = db.execute("SELECT id, name FROM accounts WHERE user_id=? ORDER BY name", (uid,)).fetchall()
     blockers = svc.review_blockers(uid, doc_id)
+    recon = svc.reconcile_document(uid, doc_id)
+    unparsed = json.loads(doc["unparsed"] or "[]")
     return render_template("app/review.html", doc=doc, rows=rows, summary=summary, warnings=json.loads(doc["warnings"] or "[]"),
-                           account=account, accounts=accounts, blockers=blockers, active="importar")
+                           account=account, accounts=accounts, blockers=blockers, recon=recon, unparsed=unparsed,
+                           today=date.today().isoformat(), active="importar")
+
+
+def _done_page(uid: int, doc):
+    """Etapa 3 concluída: resumo do que foi registrado a partir deste documento."""
+    rows = get_db().execute(
+        "SELECT amount_cents, is_transfer FROM transactions WHERE user_id=? AND document_id=? AND status='confirmado'",
+        (uid, doc["id"]),
+    ).fetchall()
+    s = {
+        "count": len(rows),
+        "income": sum(r["amount_cents"] for r in rows if r["amount_cents"] > 0 and not r["is_transfer"]),
+        "expenses": -sum(r["amount_cents"] for r in rows if r["amount_cents"] < 0 and not r["is_transfer"]),
+        "moved": sum(abs(r["amount_cents"]) for r in rows if r["is_transfer"]),
+    }
+    recon = json.loads(doc["reconciliation"]) if doc["reconciliation"] else None
+    return render_template("app/import_done.html", doc=doc, s=s, recon=recon, active="importar")
+
+
+@bp.post("/importar/<int:doc_id>/lancamento")
+@login_required
+def add_row(doc_id: int):
+    """Inclui manualmente um lançamento durante a revisão (ex.: linha não reconhecida pelo leitor)."""
+    uid = current_user_id()
+    doc = _doc(uid, doc_id)
+    if doc["status"] != "revisao":
+        abort(400, description="Só é possível incluir lançamentos durante a revisão.")
+    erros = []
+    try:
+        d = date.fromisoformat(request.form.get("date", ""))
+    except ValueError:
+        d = None
+        erros.append("Informe a data do lançamento.")
+    descricao = request.form.get("description", "").strip()[:200]
+    if not descricao:
+        erros.append("Informe a descrição.")
+    try:
+        valor = abs(parse_amount(request.form.get("amount", ""), decimal_hint=","))
+        if valor == 0:
+            raise AmountParseError("zero")
+    except AmountParseError:
+        valor = None
+        erros.append("Informe um valor maior que zero, como 123,45.")
+    tipo = request.form.get("kind")
+    if tipo not in ("entrada", "saida"):
+        erros.append("Escolha se é entrada ou saída.")
+    if erros:
+        flash(" ".join(erros), "erro")
+        return redirect(url_for("imports.review", doc_id=doc_id) + "#incluir")
+    svc.add_manual_row(uid, doc_id, d, descricao, valor if tipo == "entrada" else -valor,
+                       request.form.get("category") or None, bool(request.form.get("transfer")))
+    audit(uid, "lancamento_incluido_manual")
+    flash("Lançamento incluído na revisão. Ele só entra no painel quando você confirmar a importação.", "ok")
+    return redirect(url_for("imports.review", doc_id=doc_id))
 
 
 def _apply_review_form(uid: int, doc_id: int) -> int:
@@ -176,7 +234,7 @@ def _confirm(uid: int, doc_id: int):
         get_db().commit()
     audit(uid, "importacao_confirmada")
     flash(f"Importação confirmada: {n} lançamento(s) agora fazem parte do seu painel.", "ok")
-    return redirect(url_for("app_pages.dashboard"))
+    return redirect(url_for("imports.review", doc_id=doc_id))
 
 
 @bp.post("/importar/<int:doc_id>/confirmar")

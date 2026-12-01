@@ -44,3 +44,38 @@
 {%- endmacro %}
 
 {% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+
+{# Lista numerada de passos informativos. O número vem da posição do item (loop.index),
+   e não de um contador CSS. #}
+{% macro numbered_steps(items, cls="steps") -%}
+<ol class="{{ cls }}">
+  {% for title, text in items %}
+  <li class="step"><span class="step-n" aria-hidden="true">{{ loop.index }}</span><h3><span class="sr-only">Passo {{ loop.index }}: </span>{{ title }}</h3><p>{{ text }}</p></li>
+  {% endfor %}
+</ol>
+{%- endmacro %}
+
+{# Indicador das três etapas da importação. `current` é a etapa real do processo:
+   1 = enviar, 2 = revisar, 3 = confirmar, 4 = concluído (todas as etapas feitas). #}
+{% set IMPORT_STEPS = [
+  ("Enviar extrato", "Selecione e envie o arquivo do banco."),
+  ("Revisar lançamentos", "Confira, corrija, inclua ou exclua lançamentos."),
+  ("Confirmar importação", "Os lançamentos revisados entram no seu painel."),
+] %}
+{% macro import_stepper(current) -%}
+<nav class="stepper-wrap" aria-label="Etapas da importação">
+  <ol class="stepper">
+    {% for title, text in IMPORT_STEPS %}
+    {% set state = 'is-done' if loop.index < current else ('is-current' if loop.index == current else 'is-pending') %}
+    <li class="{{ state }}" data-step="{{ loop.index }}" {% if state == 'is-current' %}aria-current="step"{% endif %}>
+      <span class="stepper-n" aria-hidden="true">{% if state == 'is-done' %}{{ icon('check') }}{% else %}{{ loop.index }}{% endif %}</span>
+      <span class="stepper-text">
+        <strong>{{ loop.index }}. {{ title }}</strong>
+        <small>{{ text }}</small>
+        <span class="sr-only">{{ {'is-done': '(concluída)', 'is-current': '(etapa atual)', 'is-pending': '(pendente)'}[state] }}</span>
+      </span>
+    </li>
+    {% endfor %}
+  </ol>
+</nav>
+{%- endmacro %}

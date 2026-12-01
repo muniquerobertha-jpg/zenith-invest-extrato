@@ -1,11 +1,12 @@
 {% extends "base_app.html" %}
-{% from "partials/macros.html" import csrf with context %}
+{% from "partials/macros.html" import csrf, import_stepper with context %}
 {% block title %}Importar extrato{% endblock %}
 {% block crumb %}Importar extrato{% endblock %}
 {% block content %}
 <div class="page-head">
   <div><h1>Importar extrato</h1><p>Envie o arquivo exportado pelo seu banco. Nada entra no painel antes da sua revisão.</p></div>
 </div>
+{{ import_stepper(1) }}
 
 <div class="grid g-main">
   <section class="panel">
