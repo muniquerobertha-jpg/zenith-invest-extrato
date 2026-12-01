@@ -26,12 +26,14 @@ def test_full_flow_ofx(app, logged):
     # Antes de confirmar, nada no painel
     assert "Seu céu financeiro ainda está vazio" in logged.get("/painel").get_data(as_text=True)
     r = confirm(logged, did)
-    assert r.status_code == 302 and r.headers["Location"].endswith("/painel")
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/importar/{did}")
+    done = logged.get(r.headers["Location"]).get_data(as_text=True)
+    assert "foi importado" in done and 'data-step="3"' in done
     html = logged.get("/painel?periodo=tudo").get_data(as_text=True)
     assert "R$ 5.000,00" in html            # entradas
     assert "R$ 2.015,15" in html            # saídas sem a aplicação
     assert "R$ 2.984,85" in html            # saldo informado no OFX
-    assert "R$ 1.000,00 enviados" in html   # aplicação fora dos totais
+    assert "R$ 1.000,00 aplicados" in html   # aplicação separada, fora dos totais
     c = db(app)
     rows = c.execute("SELECT status, is_transfer, category FROM transactions").fetchall()
     assert all(r[0] == "confirmado" for r in rows)
@@ -71,7 +73,7 @@ def test_review_edits_and_blockers(app, logged):
             f"r{t1}_present": "1", f"r{t1}_include": "1", f"r{t1}_amount": "25,50", f"r{t1}_kind": "saida", f"r{t1}_category": "compras",
             f"r{t2}_present": "1", f"r{t2}_include": "1", f"r{t2}_kind": "saida", f"r{t2}_category": "alimentacao"}
     r = logged.post(f"/importar/{did}", data=form)
-    assert r.headers["Location"].endswith("/painel")
+    assert r.headers["Location"].endswith(f"/importar/{did}"), "confirmação concluída leva à etapa final"
     row = c.execute("SELECT amount_cents, category, category_source, issues, description_original FROM transactions WHERE id=?", (t1,)).fetchone()
     assert row[0] == -2550 and row[1] == "compras" and row[2] == "usuario"
     assert "ajustado por você" in row[3]
