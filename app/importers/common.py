@@ -44,6 +44,10 @@ class ParseResult:
     period_end: date | None = None
     ignored_balance_rows: int = 0
     opening_balance_cents: int | None = None
+    opening_balance_date: date | None = None
+    # Linhas com conteúdo que não puderam ser interpretadas como lançamento nem como saldo.
+    # Nunca são descartadas em silêncio: aparecem na revisão para a pessoa conferir.
+    unparsed: list[dict] = field(default_factory=list)
 
 
 def strip_accents(text: str) -> str:
@@ -120,17 +124,20 @@ def is_balance_row(description: str) -> bool:
 
 
 def decode_text(data: bytes) -> str:
-    for enc in ("utf-8-sig", "utf-8"):
+    """Decodifica arquivos de texto de bancos sem adivinhação estatística.
+
+    Ordem: UTF-16 (só com BOM), UTF-8 (com ou sem BOM), Windows-1252 (padrão dos bancos
+    brasileiros) e, por fim, Latin-1, que aceita qualquer byte. A detecção estatística foi
+    removida porque confundia Windows-1252 com outras codificações e corrompia acentos.
+    """
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            return data.decode("utf-16")
+        except UnicodeDecodeError:
+            pass
+    for enc in ("utf-8-sig", "cp1252"):
         try:
             return data.decode(enc)
         except UnicodeDecodeError:
             continue
-    try:
-        from charset_normalizer import from_bytes
-
-        best = from_bytes(data).best()
-        if best is not None:
-            return str(best)
-    except Exception:  # pragma: no cover
-        pass
-    return data.decode("cp1252", errors="replace")
+    return data.decode("latin-1")

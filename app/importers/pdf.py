@@ -181,8 +181,9 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
                     try:
                         val = parse_amount(_clean_amount_token(tokens[-1]), decimal_hint=",")
                         if not res.transactions and res.opening_balance_cents is None:
-                            res.opening_balance_cents = val
-                        if d and (res.statement_balance_date is None or d >= res.statement_balance_date):
+                            # Saldo antes das movimentações ("saldo anterior"): é o saldo inicial.
+                            res.opening_balance_cents, res.opening_balance_date = val, d
+                        elif d and (res.statement_balance_date is None or d >= res.statement_balance_date):
                             res.statement_balance_cents, res.statement_balance_date = val, d
                     except AmountParseError:
                         pass
@@ -229,9 +230,17 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
                     res.statement_balance_cents = parse_amount(_clean_amount_token(sm.group(1)), decimal_hint=",")
                 except AmountParseError:
                     pass
+            elif dm or tail:
+                # Linha com data ou valor que não virou lançamento: registrada para conferência.
+                res.unparsed.append({"ref": f"página {pno}, linha {lno}", "texto": line.strip()[:300]})
             current = None
 
     _resolve_signs(res)
+    if res.unparsed:
+        res.warnings.append(
+            f"{len(res.unparsed)} linha(s) com data ou valor não foram reconhecidas como lançamento. "
+            "Confira a lista na revisão e inclua manualmente o que for movimentação."
+        )
     if res.ignored_balance_rows:
         res.warnings.append(
             f"{res.ignored_balance_rows} linha(s) de saldo foram usadas como referência e não contam como movimentação."
