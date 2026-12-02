@@ -198,7 +198,7 @@ def _parse_asaas_pages(texts: list[str], year: int | None) -> list[ParsedTransac
     starts = re.compile(r"^(cobranca recebida|taxa |mensageria|transacao via pix|pagamento de conta|estorno)", re.I)
 
     def amount_at_end(value: str):
-        m = re.search(r"(R\$\s*[-−]?\s*\d{1,3}(?:\.\d{3})*,\d{2}|R\$\s*[-−]?\s*\d+,\d{2}|[-−]\s*\d{1,3}(?:\.\d{3})*,\d{2}|[-−]\s*\d+,\d{2})\s*$", value)
+                m = re.search(r"(R\$\s*[-−]?\s*\d{1,3}(?:\.\d{3})*,\d{2}[-−]?|R\$\s*[-−]?\s*\d+,\d{2}[-−]?|[-−]\s*\d{1,3}(?:\.\d{3})*,\d{2}|[-−]\s*\d+,\d{2})\s*$", value)
         if not m:
             return None, value
         try:
