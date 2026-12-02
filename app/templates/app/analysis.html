@@ -67,6 +67,27 @@
 
 <div class="grid g-2">
   <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('in') }} Receitas por categoria</h2><p>Entradas sem transferências próprias e sem resgates</p></div></div>
+    <div class="rank">{% for c in income_cats %}
+      <div class="rank-row"><span class="cat-dot" style="background:{{ c.color }}"></span>
+        <span style="min-width:0"><span class="name" style="display:block">{{ c.label }}</span><span class="meta">{{ c.share|string|replace('.', ',') }}% · {{ c.count }} lanç.</span></span>
+        <span class="val money-sensitive pos">{{ c.total|brl }}</span></div>
+    {% else %}<p class="muted">Sem entradas no período.</p>{% endfor %}</div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{ icon('piggy') }} Investimentos e transferências</h2><p>Movimentações que não são ganho nem consumo</p></div></div>
+    <dl class="dl">
+      <dt>Aplicado em investimentos</dt><dd class="money-sensitive">{{ t.invest_out|brl }}</dd>
+      <dt>Resgatado de investimentos</dt><dd class="money-sensitive">{{ t.invest_in|brl }}</dd>
+      <dt>Líquido destinado a investimentos</dt><dd class="money-sensitive"><strong>{{ t.invest_net|brl(signed=True) }}</strong></dd>
+      <dt>Enviado entre suas contas</dt><dd class="money-sensitive">{{ t.own_out|brl }}</dd>
+      <dt>Recebido entre suas contas</dt><dd class="money-sensitive">{{ t.own_in|brl }}</dd>
+    </dl>
+  </section>
+</div>
+
+<div class="grid g-2">
+  <section class="panel">
     <div class="panel-head"><div><h2>{{ icon('repeat') }} Gastos recorrentes</h2><p>Mesma descrição em pelo menos dois meses, com valor parecido (±15%)</p></div><span class="badge b-hipotese">Identificação por padrão</span></div>
     {% if rec %}
     <div class="table-wrap"><table class="table">
