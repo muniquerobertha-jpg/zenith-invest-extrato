@@ -53,8 +53,15 @@ def _get_or_create_account(user_id: int, parsed: ParseResult, chosen_account_id:
         if row:
             return row["id"]
     if parsed.account_id:
+        # O número da conta não é global: bancos diferentes podem ter a mesma
+        # numeração. Só reutilizamos a conta quando instituição e identificador
+        # coincidem; na ausência de instituição, exigimos também instituição vazia.
         row = db.execute(
-            "SELECT id FROM accounts WHERE user_id=? AND external_id=?", (user_id, parsed.account_id)
+            """SELECT id FROM accounts
+               WHERE user_id=? AND external_id=?
+                 AND lower(COALESCE(institution, ''))=lower(COALESCE(?, ''))
+               ORDER BY id LIMIT 1""",
+            (user_id, parsed.account_id, parsed.institution),
         ).fetchone()
         if row:
             return row["id"]

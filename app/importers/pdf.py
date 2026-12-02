@@ -140,6 +140,183 @@ def _clean_amount_token(tok: str) -> str:
     return tok.replace("−", "-").strip()
 
 
+SUMMARY_ROW = re.compile(
+    r"\b(total(?:\s+(?:de|das|dos))?\s+(?:entradas?|sa[ií]das?|cr[eé]ditos?|d[eé]bitos?|lan[cç]amentos?|movimenta[cç][oõ]es?)|"
+    r"resumo(?:\s+do\s+per[ií]odo)?|quantidade\s+de\s+lan[cç]amentos?|"
+    r"saldo\s+(?:inicial|anterior|final|dispon[ií]vel|bloqueado|total))\b",
+    re.I,
+)
+
+
+def _detect_institution(text: str) -> str | None:
+    n = norm(text)
+    banks = (
+        ("Banco do Brasil", ("banco do brasil",)),
+        ("Caixa Econômica Federal", ("caixa economica federal", "caixa economica")),
+        ("Bradesco", ("bradesco",)),
+        ("Santander", ("santander",)),
+        ("Itaú", ("itau",)),
+        ("Nubank", ("nubank", "nu pagamentos")),
+        ("Banco Inter", ("banco inter", "intermedium")),
+        ("C6 Bank", ("c6 bank", "banco c6")),
+        ("Sicoob", ("sicoob",)),
+        ("Sicredi", ("sicredi",)),
+        ("BTG Pactual", ("btg pactual",)),
+        ("Banco Safra", ("banco safra",)),
+        ("Banco Original", ("banco original",)),
+        ("PagBank", ("pagbank", "pag seguro")),
+        ("Mercado Pago", ("mercado pago",)),
+        ("PicPay", ("picpay",)),
+        ("Banco Pan", ("banco pan", "banco panamericano")),
+        ("Banco BMG", ("banco bmg",)),
+        ("Banco BV", ("banco bv", "banco votorantim")),
+        ("Neon", ("neon pagamentos", "banco neon")),
+        ("Stone", ("stone pagamentos", "ton pagamentos")),
+        ("BRB", ("banco de brasilia", "brb banco", "brb")),
+        ("Cora", ("cora", "cora sociedade de credito")),
+        ("Ailos", ("ailos",)),
+        ("Banrisul", ("banrisul",)),
+        ("Cresol", ("cresol",)),
+        ("Unicred", ("unicred",)),
+        ("InfinitePay", ("infinitepay", "cloudwalk")),
+        ("SumUp", ("sumup",)),
+        ("Asaas", ("asaas", "gestao financeira instituicao de pagamento")),
+    )
+    for label, aliases in banks:
+        if any(alias in n for alias in aliases):
+            return label
+    return None
+
+
+
+def _parse_asaas_pages(texts: list[str], year: int | None) -> list[ParsedTransaction]:
+    """Parser Asaas: data e descrição podem aparecer em linhas/páginas distintas."""
+    out: list[ParsedTransaction] = []
+    pending_date = None
+    pending_desc = ""
+    previous: ParsedTransaction | None = None
+    starts = re.compile(r"^(cobranca recebida|taxa |mensageria|transacao via pix|pagamento de conta|estorno)", re.I)
+
+    def amount_at_end(value: str):
+        m = re.search(r"(R\$\s*[-−]?\s*\d{1,3}(?:\.\d{3})*,\d{2}[-−]?|R\$\s*[-−]?\s*\d+,\d{2}[-−]?|[-−]\s*\d{1,3}(?:\.\d{3})*,\d{2}|[-−]\s*\d+,\d{2})\s*$", value)
+        if not m:
+            return None, value
+        try:
+            return parse_amount(m.group(1).replace("−", "-").replace("R$", "").strip(), decimal_hint=","), value[:m.start()].strip()
+        except AmountParseError:
+            return None, value
+
+    for pno, page in enumerate(texts, 1):
+        for lno, raw in enumerate(page.splitlines(), 1):
+            line = re.sub(r"\s+", " ", raw).strip()
+            if not line:
+                continue
+            low = norm(line)
+            if low.startswith(("data movimentacoes", "asaas gestao", "cnpj:", "extrato gerado", "saldo inicial", "saldo final")):
+                continue
+            dm = re.match(r"^(\d{2}/\d{2}/\d{4})\s*(.*)$", line)
+            if dm:
+                pending_date = parse_date(dm.group(1))[0]
+                rest = dm.group(2).strip()
+                if not rest:
+                    continue
+                line = rest
+            amount, desc = amount_at_end(line)
+            if amount is not None and pending_date:
+                description = " ".join(x for x in (pending_desc, desc) if x).strip()
+                if description and not is_balance_row(description):
+                    out.append(ParsedTransaction(
+                        description=description, date=pending_date, amount_cents=amount,
+                        row_ref=f"página {pno}, linha {lno}", kind_hint="explicito",
+                        raw={"pagina": str(pno), "layout": "asaas", "linha": raw.strip()},
+                    ))
+                    previous = out[-1]
+                pending_desc = ""
+                pending_date = None
+                continue
+            if starts.match(low):
+                # Uma nova descrição sem data pode anteceder a linha com data/valor.
+                if pending_desc and pending_date:
+                    pending_desc += " " + line
+                else:
+                    pending_desc = line
+                continue
+            if previous is not None and not dm and len(line) < 70 and not re.search(r"(pagina|saldo|total|extrato|agencia|ouvidoria|www\\.)", low):
+                previous.description = (previous.description + " " + line).strip()
+                continue
+            if pending_date and line:
+                pending_desc = (pending_desc + " " + line).strip()
+    return out
+
+
+def _parse_nubank_pages(texts: list[str], warnings: list[str]) -> tuple[list[ParsedTransaction], int | None, int | None]:
+    """Lê extratos Nu com cabeçalho diário, resumo por dia e transações multilinha."""
+    txs: list[ParsedTransaction] = []
+    current_date = None
+    opening = closing = None
+    ignored = 0
+    start_rx = re.compile(
+        r"^(transferencia|pagamento|compra|pix|boleto|aplicacao|resgate|rendimento|"
+        r"deposito|saque|debito|credito|estorno|recarga|taxa|tarifa)", re.I
+    )
+    money_rx = re.compile(r"([+\-−]?(?:R\$\s*)?\d{1,3}(?:\.\d{3})*,\d{2}|[+\-−]?(?:R\$\s*)?\d+,\d{2})\s*$")
+
+    def signed(desc: str, amount: int, explicit: bool) -> int:
+        if explicit:
+            return amount
+        d = norm(desc)
+        if re.search(r"\b(recebid[oa]|resgate|rendimento|deposito|estorno|devolucao)\b", d):
+            return abs(amount)
+        if re.search(r"\b(enviad[oa]|pagamento|pagto|compra|aplicacao|boleto|saque|fatura|debito)\b", d):
+            return -abs(amount)
+        return amount
+
+    for pno, page in enumerate(texts, 1):
+        for lno, raw in enumerate(page.splitlines(), 1):
+            line = re.sub(r"\s+", " ", raw).strip()
+            if not line:
+                continue
+            d = re.match(r"^(\d{1,2})\s+(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)\s+(\d{4})\b", line, re.I)
+            if d:
+                current_date = parse_date(d.group(0))[0]
+                line = line[d.end():].strip()
+                if not line:
+                    continue
+            low = norm(line)
+            if re.search(r"\b(total de entradas|total de saidas|saldo inicial|saldo final|rendimento liquido|movimentacoes)\b", low):
+                ignored += 1
+                continue
+            if not start_rx.match(low):
+                continue
+            m = money_rx.search(line)
+            if not m or current_date is None:
+                continue
+            desc = line[:m.start()].strip(" -:|")
+            if not desc:
+                continue
+            token = m.group(1).replace("−", "-").replace(" ", "")
+            try:
+                raw_amount = parse_amount(token, decimal_hint=",")
+            except AmountParseError:
+                continue
+            explicit = token.startswith(("-", "+"))
+            amount = signed(desc, raw_amount, explicit)
+            txs.append(ParsedTransaction(
+                description=desc, date=current_date, amount_cents=amount,
+                row_ref=f"página {pno}, linha {lno}", kind_hint="explicito",
+                raw={"pagina": str(pno), "layout": "nubank", "linha": raw.strip()},
+            ))
+    full = norm("\n".join(texts))
+    m = re.search(r"saldo inicial\s*(?:r\$)?\s*([\d.]+,\d{2})", full)
+    if m:
+        opening = parse_amount(m.group(1), decimal_hint=",")
+    m = re.search(r"saldo final do periodo\s*(?:r\$)?\s*([\d.]+,\d{2})", full)
+    if m:
+        closing = parse_amount(m.group(1), decimal_hint=",")
+    if ignored:
+        warnings.append(f"Layout Nubank: {ignored} linha(s) de totais/saldos foram ignoradas.")
+    return txs, opening, closing
+
 def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult:
     texts, ocr_pages, warnings = extract_pages(data, max_pages=max_pages, max_ocr_pages=max_ocr_pages)
     full = "\n".join(texts)
@@ -157,16 +334,25 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
     res.period_start, res.period_end = _period(full)
     year_note_added = False
     nfull = norm(full)
-    for name in ("itau", "bradesco", "santander", "caixa economica", "banco do brasil", "nubank", "inter", "sicoob", "sicredi", "c6 bank", "btg"):
-        if name in nfull:
-            res.institution = name.title()
-            break
+    res.institution = _detect_institution(full)
     m = re.search(r"conta(?:\s+corrente)?[:\s]+(\d[\d\-./ ]{3,20})", nfull)
     if m:
         res.account_id = m.group(1).strip()
 
+    if res.institution == "Nubank":
+        res.transactions, res.opening_balance_cents, res.statement_balance_cents = _parse_nubank_pages(texts, res.warnings)
+    if res.institution == "Asaas":
+        res.transactions = _parse_asaas_pages(texts, year)
+        # O extrato Asaas informa os saldos no cabeçalho, fora da tabela de movimentos.
+        opening_match = re.search(r"saldo inicial(?: do periodo)?\s*(?:r\$)?\s*([\d.]+,\d{2})", nfull)
+        closing_match = re.search(r"saldo final(?: do periodo)?\s*(?:r\$)?\s*([\d.]+,\d{2})", nfull)
+        if opening_match:
+            res.opening_balance_cents = parse_amount(opening_match.group(1), decimal_hint=",")
+        if closing_match:
+            res.statement_balance_cents = parse_amount(closing_match.group(1), decimal_hint=",")
     current: ParsedTransaction | None = None
-    for pno, text in enumerate(texts, start=1):
+    if not res.transactions:
+      for pno, text in enumerate(texts, start=1):
         for lno, line in enumerate(text.splitlines(), start=1):
             if not line.strip():
                 continue
@@ -174,6 +360,22 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
             tail = TRAILING_AMOUNTS.search(line)
             if dm and tail:
                 body = line[dm.end(): tail.start()].strip()
+                if SUMMARY_ROW.search(norm(body)):
+                    # Saldo final/anterior é metadado do extrato, não lançamento.
+                    if "saldo" in norm(body):
+                        try:
+                            values = [v.strip() for v in AMOUNT_RX.findall(tail.group(1)) if v.strip()]
+                            if values:
+                                balance_value = parse_amount(_clean_amount_token(values[-1]), decimal_hint=",")
+                                if "final" in norm(body) or "atual" in norm(body):
+                                    res.statement_balance_cents = balance_value
+                                    res.statement_balance_date = d
+                                elif res.opening_balance_cents is None:
+                                    res.opening_balance_cents = balance_value
+                        except (AmountParseError, UnboundLocalError):
+                            pass
+                    current = None
+                    continue
                 tokens = AMOUNT_RX.findall(tail.group(1))
                 tokens = [t.strip() for t in tokens if t.strip()]
                 d, inferred = parse_date(dm.group(1), default_year=year)
