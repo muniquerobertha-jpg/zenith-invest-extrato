@@ -28,6 +28,7 @@ def analysis():
     rec = an.recurring(an.load(uid))
     fv = an.fixed_variable(txs, rec)
     cats = an.by_category(txs)
+    income_cats = an.income_by_category(txs)
     t = an.totals(txs)
     indicators = an.organization_score(txs, months, fv)
     changes = an.changes(months, txs)
@@ -36,7 +37,7 @@ def analysis():
     avg_exp = (sum(m["expenses"] for m in months) // len(months)) if months else 0
     avg_inc = (sum(m["income"] for m in months) // len(months)) if months else 0
     return render_template("app/analysis.html", per=per, months=months, rec=rec, fv=fv, cats=cats, t=t,
-                           indicators=indicators, changes=changes, top=an.top_expenses(txs, 10), avg_exp=avg_exp,
+                           indicators=indicators, changes=changes, income_cats=income_cats, top=an.top_expenses(txs, 10), avg_exp=avg_exp,
                            avg_inc=avg_inc, charts=json_script(charts, "chart-data"), month_label=month_label,
                            active="analise")
 
