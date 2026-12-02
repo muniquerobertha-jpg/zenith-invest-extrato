@@ -141,9 +141,9 @@ def _clean_amount_token(tok: str) -> str:
 
 
 SUMMARY_ROW = re.compile(
-    r"\\b(total(?:\\s+(?:de|das|dos))?\\s+(?:entradas?|sa[ií]das?|cr[eé]ditos?|d[eé]bitos?|lan[cç]amentos?|movimenta[cç][oõ]es?)|"
-    r"resumo(?:\\s+do\\s+per[ií]odo)?|quantidade\\s+de\\s+lan[cç]amentos?|"
-    r"saldo\\s+(?:inicial|anterior|final|dispon[ií]vel|bloqueado|total))\\b",
+    r"\b(total(?:\s+(?:de|das|dos))?\s+(?:entradas?|sa[ií]das?|cr[eé]ditos?|d[eé]bitos?|lan[cç]amentos?|movimenta[cç][oõ]es?)|"
+    r"resumo(?:\s+do\s+per[ií]odo)?|quantidade\s+de\s+lan[cç]amentos?|"
+    r"saldo\s+(?:inicial|anterior|final|dispon[ií]vel|bloqueado|total))\b",
     re.I,
 )
 
@@ -172,6 +172,14 @@ def _detect_institution(text: str) -> str | None:
         ("Banco BV", ("banco bv", "banco votorantim")),
         ("Neon", ("neon pagamentos", "banco neon")),
         ("Stone", ("stone pagamentos", "ton pagamentos")),
+        ("BRB", ("banco de brasilia", "brb banco", "brb")),
+        ("Cora", ("cora", "cora sociedade de credito")),
+        ("Ailos", ("ailos",)),
+        ("Banrisul", ("banrisul",)),
+        ("Cresol", ("cresol",)),
+        ("Unicred", ("unicred",)),
+        ("InfinitePay", ("infinitepay", "cloudwalk")),
+        ("SumUp", ("sumup",)),
     )
     for label, aliases in banks:
         if any(alias in n for alias in aliases):
