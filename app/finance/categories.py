@@ -50,7 +50,7 @@ def nature(key: str | None) -> str:
 # (expressão, categoria, confiança). Avaliadas em ordem; vale a primeira.
 _RULES: list[tuple[str, str, float]] = [
     # Tarifas e impostos
-    (r"\b(tarifa|tar\b|tar\.|taxa(?:s)?(?:\s+(?:do|da|de|de\s+)?\s*(?:pix|boleto|transferencia|saque|manutencao|conta|bancaria|bancarias))?|mensageria|pacote (de )?servicos|cesta (de )?servicos|anuidade|iof|juros|multa|encargo|ir\b|irrf|darf|simples nacional|iptu|ipva|gps|inss|imposto|mensalidade conta|servicos bancarios)\b", "impostos", 0.9),
+    (r"\b(tarifa|tar\b|tar\.|taxa(?:s)?(?:\s+(?:do|da|de|de\s+)?\s*(?:pix|boleto|cartao|transferencia|saque|manutencao|conta|bancaria|bancarias))?|mensageria|pacote (de )?servicos|cesta (de )?servicos|anuidade|iof|juros|multa|encargo|ir\b|irrf|darf|simples nacional|iptu|ipva|gps|inss|imposto|mensalidade conta|servicos bancarios)\b", "impostos", 0.9),
     # Investimentos
     (r"\b(aplicacao|aplic\b|resgate|cdb|lci|lca|tesouro|poupanca|invest|corretora|rdb|fundo|previdencia|xp invest|rico|clear)\b", "investimentos", 0.8),
     # Receitas
