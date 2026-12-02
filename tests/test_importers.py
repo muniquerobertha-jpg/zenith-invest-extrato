@@ -203,3 +203,31 @@ def test_pdf_asaas_synthetic_detects_bank_and_transactions():
     assert r.institution == "Asaas"
     assert len(r.transactions) == 3
     assert totals(r) == (2500, 298)
+
+
+def test_pdf_nubank_masked_cpf_hyphen_is_not_a_negative_sign():
+    lines = [
+        "Nu Pagamentos S.A. Nubank",
+        "Período: 01/01/2025 a 31/01/2025",
+        "08 JAN 2025",
+        "Transferência recebida pelo Pix Pessoa Exemplo - •••.803.641- 1.000,00",
+    ]
+    r = parse_document("nubank.pdf", pdf_text_bytes(lines))
+    assert len(r.transactions) == 1
+    assert r.transactions[0].amount_cents == 100000
+
+
+def test_pdf_asaas_extracts_opening_and_closing_balances():
+    lines = [
+        "Asaas Gestão Financeira",
+        "Período 14 de Maio de 2026 a 21 de Maio de 2026",
+        "Saldo inicial do período R$ 100,00",
+        "Saldo final do período R$ 122,02",
+        "Data Movimentações Valor",
+        "14/05/2026 Cobrança recebida Cliente Exemplo R$ 25,00",
+        "15/05/2026 Taxa do Pix R$ -1,99",
+        "16/05/2026 Taxa de mensageria R$ -0,99",
+    ]
+    r = parse_document("asaas.pdf", pdf_text_bytes(lines))
+    assert r.opening_balance_cents == 10000
+    assert r.statement_balance_cents == 12202
