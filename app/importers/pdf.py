@@ -343,6 +343,13 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
         res.transactions, res.opening_balance_cents, res.statement_balance_cents = _parse_nubank_pages(texts, res.warnings)
     if res.institution == "Asaas":
         res.transactions = _parse_asaas_pages(texts, year)
+        # O extrato Asaas informa os saldos no cabeçalho, fora da tabela de movimentos.
+        opening_match = re.search(r"saldo inicial(?: do periodo)?\s*(?:r\$)?\s*([\d.]+,\d{2})", nfull)
+        closing_match = re.search(r"saldo final(?: do periodo)?\s*(?:r\$)?\s*([\d.]+,\d{2})", nfull)
+        if opening_match:
+            res.opening_balance_cents = parse_amount(opening_match.group(1), decimal_hint=",")
+        if closing_match:
+            res.statement_balance_cents = parse_amount(closing_match.group(1), decimal_hint=",")
     current: ParsedTransaction | None = None
     if not res.transactions:
       for pno, text in enumerate(texts, start=1):
