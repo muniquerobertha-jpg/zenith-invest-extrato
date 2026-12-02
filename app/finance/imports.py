@@ -196,6 +196,30 @@ def _stage_rows(db, user_id, owner_name, filename, data, digest, parsed, acc_id,
     return doc_id
 
 
+
+def can_auto_confirm(user_id: int, doc_id: int) -> bool:
+    """Confirma automaticamente apenas formatos estruturados sem qualquer ambiguidade."""
+    db = get_db()
+    doc = db.execute(
+        "SELECT format, unparsed FROM documents WHERE id=? AND user_id=? AND status='revisao'",
+        (doc_id, user_id),
+    ).fetchone()
+    if not doc or doc["format"] not in {"OFX", "CSV", "XLSX"}:
+        return False
+    if json.loads(doc["unparsed"] or "[]"):
+        return False
+    rows = db.execute(
+        "SELECT date, amount_cents, issues FROM transactions WHERE user_id=? AND document_id=? AND include=1",
+        (user_id, doc_id),
+    ).fetchall()
+    if not rows:
+        return False
+    for row in rows:
+        if not row["date"] or row["amount_cents"] is None or json.loads(row["issues"] or "[]"):
+            return False
+    return not review_blockers(user_id, doc_id)
+
+
 def review_blockers(user_id: int, doc_id: int) -> list[dict]:
     """Lançamentos incluídos que ainda não têm data ou valor — impedem a confirmação."""
     rows = get_db().execute(
