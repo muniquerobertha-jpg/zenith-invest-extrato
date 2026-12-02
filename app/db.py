@@ -122,6 +122,27 @@ CREATE TABLE IF NOT EXISTS audit_log (
 """
 
 
+# Migrações não destrutivas: apenas acrescentam colunas que faltam em bancos criados por
+# versões anteriores. Nenhuma tabela é recriada e nenhum dado é apagado.
+MIGRATIONS: list[tuple[str, str, str]] = [
+    ("documents", "opening_balance_cents", "INTEGER"),   # saldo inicial informado no documento
+    ("documents", "opening_balance_date", "TEXT"),
+    ("documents", "unparsed", "TEXT"),                   # JSON: linhas que não viraram lançamento
+    ("transactions", "origin", "TEXT NOT NULL DEFAULT 'documento'"),  # documento | manual
+    ("documents", "reconciliation", "TEXT"),             # JSON: resultado registrado na confirmação
+]
+
+
+def migrate(conn: sqlite3.Connection) -> list[str]:
+    applied = []
+    for table, column, decl in MIGRATIONS:
+        cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if column not in cols:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+            applied.append(f"{table}.{column}")
+    return applied
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
@@ -168,6 +189,7 @@ def init_db(path) -> None:
                     "Desative o web app e execute: python deploy/converter_banco.py --executar"
                 )
         conn.executescript(SCHEMA)
+        migrate(conn)
         conn.commit()
     finally:
         conn.close()
