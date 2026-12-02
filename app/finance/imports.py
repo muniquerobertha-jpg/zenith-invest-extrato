@@ -217,7 +217,11 @@ def can_auto_confirm(user_id: int, doc_id: int) -> bool:
     for row in rows:
         if not row["date"] or row["amount_cents"] is None or json.loads(row["issues"] or "[]"):
             return False
-    return not review_blockers(user_id, doc_id)
+    if review_blockers(user_id, doc_id):
+        return False
+    # Sem saldos inicial e final que fechem exatamente, não há prova independente
+    # suficiente para pular a revisão, mesmo em OFX/CSV/XLSX.
+    return reconcile_document(user_id, doc_id).get("status") == "conferido"
 
 
 def review_blockers(user_id: int, doc_id: int) -> list[dict]:
