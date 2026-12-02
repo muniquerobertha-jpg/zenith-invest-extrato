@@ -231,3 +231,24 @@ def test_pdf_asaas_extracts_opening_and_closing_balances():
     r = parse_document("asaas.pdf", pdf_text_bytes(lines))
     assert r.opening_balance_cents == 10000
     assert r.statement_balance_cents == 12202
+
+
+def test_pdf_ignores_nubank_summary_when_pdf_splits_description_from_date():
+    # Alguns PDFs extraem data e texto-resumo em linhas distintas.
+    lines = [
+        "Nubank Nu Pagamentos S.A.",
+        "Período: 01/01/2025 a 31/01/2025",
+        "04 JAN 2025",
+        "Transferência recebida Pessoa Exemplo R$ 100,00",
+        "Total de entradas",
+        "R$ 100,00",
+        "10 JAN 2025",
+        "Compra mercado R$ 25,00-",
+        "Total de saídas",
+        "R$ 25,00",
+    ]
+    r = parse_document("nubank.pdf", pdf_text_bytes(lines))
+    assert r.institution == "Nubank"
+    assert len(r.transactions) == 2
+    assert totals(r) == (10000, 2500)
+    assert all("Total de" not in t.description for t in r.transactions)
