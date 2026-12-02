@@ -57,6 +57,13 @@ def upload():
                     doc_id = svc.stage_document(uid, g.user["name"], filename, data,
                                                 account_id=account_id, limits=limits, store=save_encrypted)
                     audit(uid, "documento_enviado")
+                    # Arquivos estruturados e sem qualquer alerta podem seguir sem revisão linha a linha.
+                    # PDF/OCR, divergências, duplicidades e campos incertos permanecem na revisão.
+                    if svc.can_auto_confirm(uid, doc_id):
+                        svc.confirm_document(uid, doc_id)
+                        audit(uid, "importacao_confirmada_automaticamente")
+                        flash("Extrato lido e importado automaticamente. Todos os lançamentos passaram nas verificações.", "ok")
+                        return redirect(url_for("imports.review", doc_id=doc_id))
                     return redirect(url_for("imports.review", doc_id=doc_id))
                 except svc.DuplicateDocument as dup:
                     flash("Este mesmo arquivo já foi enviado antes. Abrimos a importação existente para você.", "aviso")
