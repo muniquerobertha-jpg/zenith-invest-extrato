@@ -288,7 +288,7 @@ def test_real_nubank_layout_prioritizes_issuer_over_banks_in_pix_details():
     r = parse_document("NU_54183877_01JAN2025_31JAN2025.pdf", pdf_text_bytes(lines))
     assert r.institution == "Nubank"
     assert r.account_id == "5418387-7"
-    assert len(r.transactions) == 9
+    assert len(r.transactions) == 10
     assert all(not t.description.lower().startswith("total de") for t in r.transactions)
     assert r.transactions[0].amount_cents == -3500
     assert r.transactions[2].amount_cents == 1182943
