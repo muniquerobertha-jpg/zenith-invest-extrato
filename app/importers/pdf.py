@@ -140,6 +140,45 @@ def _clean_amount_token(tok: str) -> str:
     return tok.replace("−", "-").strip()
 
 
+SUMMARY_ROW = re.compile(
+    r"\\b(total(?:\\s+(?:de|das|dos))?\\s+(?:entradas?|sa[ií]das?|cr[eé]ditos?|d[eé]bitos?|lan[cç]amentos?|movimenta[cç][oõ]es?)|"
+    r"resumo(?:\\s+do\\s+per[ií]odo)?|quantidade\\s+de\\s+lan[cç]amentos?|"
+    r"saldo\\s+(?:inicial|anterior|final|dispon[ií]vel|bloqueado|total))\\b",
+    re.I,
+)
+
+
+def _detect_institution(text: str) -> str | None:
+    n = norm(text)
+    banks = (
+        ("Banco do Brasil", ("banco do brasil",)),
+        ("Caixa Econômica Federal", ("caixa economica federal", "caixa economica")),
+        ("Bradesco", ("bradesco",)),
+        ("Santander", ("santander",)),
+        ("Itaú", ("itau",)),
+        ("Nubank", ("nubank", "nu pagamentos")),
+        ("Banco Inter", ("banco inter", "intermedium")),
+        ("C6 Bank", ("c6 bank", "banco c6")),
+        ("Sicoob", ("sicoob",)),
+        ("Sicredi", ("sicredi",)),
+        ("BTG Pactual", ("btg pactual",)),
+        ("Banco Safra", ("banco safra",)),
+        ("Banco Original", ("banco original",)),
+        ("PagBank", ("pagbank", "pag seguro")),
+        ("Mercado Pago", ("mercado pago",)),
+        ("PicPay", ("picpay",)),
+        ("Banco Pan", ("banco pan", "banco panamericano")),
+        ("Banco BMG", ("banco bmg",)),
+        ("Banco BV", ("banco bv", "banco votorantim")),
+        ("Neon", ("neon pagamentos", "banco neon")),
+        ("Stone", ("stone pagamentos", "ton pagamentos")),
+    )
+    for label, aliases in banks:
+        if any(alias in n for alias in aliases):
+            return label
+    return None
+
+
 def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult:
     texts, ocr_pages, warnings = extract_pages(data, max_pages=max_pages, max_ocr_pages=max_ocr_pages)
     full = "\n".join(texts)
@@ -157,10 +196,7 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
     res.period_start, res.period_end = _period(full)
     year_note_added = False
     nfull = norm(full)
-    for name in ("itau", "bradesco", "santander", "caixa economica", "banco do brasil", "nubank", "inter", "sicoob", "sicredi", "c6 bank", "btg"):
-        if name in nfull:
-            res.institution = name.title()
-            break
+    res.institution = _detect_institution(full)
     m = re.search(r"conta(?:\s+corrente)?[:\s]+(\d[\d\-./ ]{3,20})", nfull)
     if m:
         res.account_id = m.group(1).strip()
@@ -174,6 +210,9 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
             tail = TRAILING_AMOUNTS.search(line)
             if dm and tail:
                 body = line[dm.end(): tail.start()].strip()
+                if SUMMARY_ROW.search(norm(body)):
+                    current = None
+                    continue
                 tokens = AMOUNT_RX.findall(tail.group(1))
                 tokens = [t.strip() for t in tokens if t.strip()]
                 d, inferred = parse_date(dm.group(1), default_year=year)
