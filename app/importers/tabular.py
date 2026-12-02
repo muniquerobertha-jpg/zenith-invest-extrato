@@ -173,14 +173,17 @@ def parse_rows(rows: list[list], *, fmt: str, method: str, max_rows: int) -> Par
             # Linha de saldo informativo: guarda como saldo, não como movimentação.
             res.ignored_balance_rows += 1
             val = balance if balance is not None else amount
-            if val is not None and d is not None:
+            if val is not None and not res.transactions and res.opening_balance_cents is None:
+                res.opening_balance_cents, res.opening_balance_date = val, d  # saldo antes das movimentações
+            elif val is not None and d is not None:
                 if res.statement_balance_date is None or d >= res.statement_balance_date:
                     res.statement_balance_cents, res.statement_balance_date = val, d
             continue
-        if d is None and amount is None and not desc:
-            continue
         if d is None and amount is None:
-            # Linhas de texto soltas (rodapés, observações).
+            # Sem data e sem valor: não é lançamento, mas a linha é registrada para conferência.
+            texto = " | ".join(str(v).strip() for v in row if v not in (None, "") and str(v).strip())
+            if texto:
+                res.unparsed.append({"ref": f"linha {offset}", "texto": texto[:300]})
             continue
         if d is None:
             issues.append("Data não identificada.")
@@ -198,6 +201,11 @@ def parse_rows(rows: list[list], *, fmt: str, method: str, max_rows: int) -> Par
             tx.external_id = str(doc)
         res.transactions.append(tx)
 
+    if res.unparsed:
+        res.warnings.append(
+            f"{len(res.unparsed)} linha(s) do arquivo não têm data nem valor e não viraram lançamento. "
+            "Confira a lista na revisão."
+        )
     if res.ignored_balance_rows:
         res.warnings.append(
             f"{res.ignored_balance_rows} linha(s) de saldo informativo (ex.: \"Saldo anterior\") foram usadas "
@@ -219,7 +227,8 @@ def _balance_from_rows(res: ParseResult) -> None:
     """Se as linhas trazem saldo, o saldo mais recente vira o saldo do documento."""
     with_bal = [t for t in res.transactions if t.balance_cents is not None and t.date]
     if with_bal:
-        last = max(with_bal, key=lambda t: (t.date, res.transactions.index(t)))
+        pos = {id(t): i for i, t in enumerate(res.transactions)}
+        last = max(with_bal, key=lambda t: (t.date, pos[id(t)]))
         if res.statement_balance_date is None or last.date >= res.statement_balance_date:
             res.statement_balance_cents, res.statement_balance_date = last.balance_cents, last.date
 
