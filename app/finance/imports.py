@@ -112,18 +112,38 @@ def stage_document(user_id: int, owner_name: str, filename: str, data: bytes, *,
         raise DuplicateDocument(dup["id"], dup["created_at"], dup["status"])
 
     parsed = parse_document(filename, data, **limits)
-    acc_id = _get_or_create_account(user_id, parsed, account_id)
-    stored = store(data)
+    stored = None
+    try:
+        acc_id = _get_or_create_account(user_id, parsed, account_id)
+        stored = store(data)
+        doc_id = _stage_rows(db, user_id, owner_name, filename, data, digest, parsed, acc_id, stored)
+        db.commit()
+    except BaseException:
+        # Tudo ou nada: sem documento parcial no banco e sem arquivo cifrado órfão no disco.
+        db.rollback()
+        if stored:
+            from ..storage import delete_file
+
+            delete_file(stored)
+        raise
+    return doc_id
+
+
+def _stage_rows(db, user_id, owner_name, filename, data, digest, parsed, acc_id, stored) -> int:
     cur = db.execute(
         """INSERT INTO documents(user_id, account_id, original_name, stored_name, sha256, format, size_bytes, status,
-               method, warnings, statement_balance_cents, statement_balance_date, period_start, period_end, created_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               method, warnings, statement_balance_cents, statement_balance_date, period_start, period_end, created_at,
+               opening_balance_cents, opening_balance_date, unparsed)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             user_id, acc_id, filename[:200], stored, digest, parsed.format, len(data), "revisao", parsed.method,
             json.dumps(parsed.warnings, ensure_ascii=False), parsed.statement_balance_cents,
             parsed.statement_balance_date.isoformat() if parsed.statement_balance_date else None,
             parsed.period_start.isoformat() if parsed.period_start else None,
             parsed.period_end.isoformat() if parsed.period_end else None, now_iso(),
+            parsed.opening_balance_cents,
+            parsed.opening_balance_date.isoformat() if parsed.opening_balance_date else None,
+            json.dumps(parsed.unparsed, ensure_ascii=False),
         ),
     )
     doc_id = cur.lastrowid
@@ -173,8 +193,42 @@ def stage_document(user_id: int, owner_name: str, filename: str, data: bytes, *,
                 json.dumps(issues, ensure_ascii=False), encrypt_text(json.dumps(tx.raw, ensure_ascii=False)[:4000]), now,
             ),
         )
-    db.commit()
     return doc_id
+
+
+
+def can_auto_confirm(user_id: int, doc_id: int) -> bool:
+    """Confirma automaticamente apenas formatos estruturados sem qualquer ambiguidade."""
+    db = get_db()
+    doc = db.execute(
+        "SELECT format, unparsed FROM documents WHERE id=? AND user_id=? AND status='revisao'",
+        (doc_id, user_id),
+    ).fetchone()
+    if not doc or doc["format"] != "XLSX":
+        return False
+    if json.loads(doc["unparsed"] or "[]"):
+        return False
+    rows = db.execute(
+        "SELECT date, amount_cents, issues FROM transactions WHERE user_id=? AND document_id=? AND include=1",
+        (user_id, doc_id),
+    ).fetchall()
+    if not rows:
+        return False
+    for row in rows:
+        if not row["date"] or row["amount_cents"] is None or json.loads(row["issues"] or "[]"):
+            return False
+    if review_blockers(user_id, doc_id):
+        return False
+    # Só pula a revisão quando o próprio documento informa saldo inicial e final,
+    # e a soma integral das movimentações fecha exatamente com o saldo bancário.
+    # Saldos por linha, isoladamente, não substituem a conferência global do extrato.
+    balances = db.execute(
+        "SELECT opening_balance_cents, statement_balance_cents FROM documents WHERE id=? AND user_id=?",
+        (doc_id, user_id),
+    ).fetchone()
+    if balances["opening_balance_cents"] is None or balances["statement_balance_cents"] is None:
+        return False
+    return reconcile_document(user_id, doc_id).get("status") == "conferido"
 
 
 def review_blockers(user_id: int, doc_id: int) -> list[dict]:
@@ -194,15 +248,63 @@ def confirm_document(user_id: int, doc_id: int) -> int:
         raise ValueError("Documento não está em revisão.")
     if review_blockers(user_id, doc_id):
         raise ValueError("Há lançamentos sem data ou sem valor. Corrija ou exclua da importação antes de confirmar.")
-    db.execute("DELETE FROM transactions WHERE user_id=? AND document_id=? AND include=0", (user_id, doc_id))
-    n = db.execute(
-        "UPDATE transactions SET status='confirmado', updated_at=? WHERE user_id=? AND document_id=?",
-        (now_iso(), user_id, doc_id),
-    ).rowcount
-    db.execute("UPDATE documents SET status='confirmado', confirmed_at=? WHERE id=?", (now_iso(), doc_id))
-    db.commit()
+    # A reconciliação é registrada antes de descartar as linhas excluídas (as duplicadas também
+    # constam do extrato e entram na conta do saldo).
+    recon = reconcile_document(user_id, doc_id)
+    try:
+        db.execute("DELETE FROM transactions WHERE user_id=? AND document_id=? AND include=0", (user_id, doc_id))
+        n = db.execute(
+            "UPDATE transactions SET status='confirmado', updated_at=? WHERE user_id=? AND document_id=?",
+            (now_iso(), user_id, doc_id),
+        ).rowcount
+        db.execute("UPDATE documents SET status='confirmado', confirmed_at=?, reconciliation=? WHERE id=? AND user_id=?",
+                   (now_iso(), json.dumps(recon, ensure_ascii=False), doc_id, user_id))
+        db.commit()
+    except BaseException:
+        db.rollback()  # confirmação transacional: nada fica pela metade
+        raise
     match_transfers(user_id)
     return n
+
+
+def reconcile_document(user_id: int, doc_id: int) -> dict:
+    from .reconcile import reconcile
+
+    db = get_db()
+    doc = db.execute("SELECT opening_balance_cents, statement_balance_cents FROM documents WHERE id=? AND user_id=?",
+                     (doc_id, user_id)).fetchone()
+    rows = [dict(r) for r in db.execute(
+        """SELECT id, row_ref, amount_cents, balance_cents, include, duplicate_of, origin FROM transactions
+           WHERE user_id=? AND document_id=? ORDER BY id""", (user_id, doc_id))]
+    return reconcile(rows, doc["opening_balance_cents"], doc["statement_balance_cents"])
+
+
+def add_manual_row(user_id: int, doc_id: int, d: date, description: str, amount_cents: int, category: str | None,
+                   is_transfer: bool) -> int:
+    """Inclui na revisão um lançamento informado pela pessoa (ex.: linha que o leitor não reconheceu)."""
+    db = get_db()
+    doc = db.execute("SELECT account_id FROM documents WHERE id=? AND user_id=? AND status='revisao'",
+                     (doc_id, user_id)).fetchone()
+    if doc is None:
+        raise ValueError("Documento não está em revisão.")
+    s = cat.suggest(description, amount_cents, user_rules(user_id))
+    categoria = category if category in cat.CATEGORY_KEYS else s.category
+    fonte = "usuario" if category in cat.CATEGORY_KEYS else s.source
+    n = db.execute("SELECT COUNT(*) FROM transactions WHERE document_id=? AND origin='manual'", (doc_id,)).fetchone()[0]
+    fp = fingerprint(str(doc["account_id"] or f"doc-{doc_id}"), d, amount_cents, description, 1000 + n + 1, None)
+    cur = db.execute(
+        """INSERT INTO transactions(user_id, document_id, account_id, status, row_ref, date, description_original,
+               description_simple, amount_cents, category, category_source, category_confidence, is_transfer,
+               transfer_reason, fingerprint, include, issues, raw, origin, created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (user_id, doc_id, doc["account_id"], "revisao", "incluído por você", d.isoformat(), description,
+         simplify(description), amount_cents, categoria, fonte, 1.0 if fonte == "usuario" else s.confidence,
+         1 if is_transfer else 0, "Marcado por você como transferência entre suas contas." if is_transfer else None,
+         fp, 1, json.dumps(["Lançamento incluído manualmente por você na revisão."], ensure_ascii=False),
+         encrypt_text(json.dumps({"origem": "inclusão manual na revisão"}, ensure_ascii=False)), "manual", now_iso()),
+    )
+    db.commit()
+    return cur.lastrowid
 
 
 def match_transfers(user_id: int) -> int:

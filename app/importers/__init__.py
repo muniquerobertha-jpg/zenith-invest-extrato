@@ -29,6 +29,12 @@ def detect_format(filename: str, data: bytes) -> str:
         raise ParseError("Arquivo recusado por segurança: conteúdo executável ou formato antigo do Office (.xls).")
     if ext in ("pdf", "xlsx"):
         raise ParseError(f"O arquivo não tem a estrutura de um {ext.upper()} válido.")
+    if head.startswith((b"\xff\xfe", b"\xfe\xff")):
+        # Texto Unicode (UTF-16 com BOM), comum em exportações do Excel: avalia o texto decodificado.
+        try:
+            head = data[:4096].decode("utf-16", errors="ignore").encode("utf-8")
+        except UnicodeError as exc:  # pragma: no cover
+            raise ParseError("Não foi possível ler a codificação do arquivo.") from exc
     upper = head.upper()
     if b"OFXHEADER" in upper or b"<OFX" in upper or (b"<?XML" in upper and b"OFX" in data[:8192].upper()):
         return "OFX"

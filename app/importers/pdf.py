@@ -451,9 +451,17 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
                     res.statement_balance_cents = parse_amount(_clean_amount_token(sm.group(1)), decimal_hint=",")
                 except AmountParseError:
                     pass
+            elif dm or tail:
+                # Linha com data ou valor que não virou lançamento: não descartar silenciosamente.
+                res.unparsed.append({"ref": f"página {pno}, linha {lno}", "texto": line.strip()[:300]})
             current = None
 
     _resolve_signs(res)
+    if res.unparsed:
+        res.warnings.append(
+            f"{len(res.unparsed)} linha(s) com data ou valor não foram reconhecidas como lançamento. "
+            "Confira a lista na revisão e inclua manualmente o que for movimentação."
+        )
     if res.ignored_balance_rows:
         res.warnings.append(
             f"{res.ignored_balance_rows} linha(s) de saldo foram usadas como referência e não contam como movimentação."

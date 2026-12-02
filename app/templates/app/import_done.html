@@ -1,0 +1,32 @@
+{% extends "base_app.html" %}
+{% from "partials/macros.html" import import_stepper with context %}
+{% block title %}Importação concluída{% endblock %}
+{% block crumb %}Importar extrato · Concluído{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="badge b-fato">{{ icon('checkcircle') }} Importação concluída</span>
+    <h1 style="margin-top:.5rem">“{{ doc.original_name }}” foi importado</h1>
+    <p>Confirmado em {{ doc.confirmed_at|brdate }}. Os lançamentos abaixo já fazem parte do seu painel, das análises e dos relatórios.</p>
+  </div>
+</div>
+{{ import_stepper(4) }}
+
+<div class="grid g-4">
+  <div class="panel"><div class="stat"><span class="ic-wrap ic-pri">{{ icon('list', 'lg') }}</span><div><div class="kpi-label">Lançamentos registrados</div><div class="v">{{ s.count }}</div></div></div></div>
+  <div class="panel"><div class="stat"><span class="ic-wrap ic-pos">{{ icon('in', 'lg') }}</span><div><div class="kpi-label">Entradas</div><div class="v money-sensitive">{{ s.income|brl }}</div></div></div></div>
+  <div class="panel"><div class="stat"><span class="ic-wrap ic-neg">{{ icon('out', 'lg') }}</span><div><div class="kpi-label">Saídas</div><div class="v money-sensitive">{{ s.expenses|brl }}</div></div></div></div>
+  <div class="panel"><div class="stat"><span class="ic-wrap ic-info">{{ icon('transfer', 'lg') }}</span><div><div class="kpi-label">Fora dos totais</div><div class="v money-sensitive">{{ (s.moved)|brl }}</div><div class="xs dim">transferências e investimentos</div></div></div></div>
+</div>
+
+{% if recon %}{% include "partials/reconciliation.html" %}{% endif %}
+
+<section class="panel">
+  <div class="panel-head"><div><h2>{{ icon('arrowright') }} Próximos passos</h2></div></div>
+  <div style="display:flex;flex-wrap:wrap;gap:.6rem">
+    <a class="btn btn-primary" href="{{ url_for('app_pages.dashboard') }}">{{ icon('dashboard') }} Ver no painel</a>
+    <a class="btn btn-soft" href="{{ url_for('transactions.statement', documento=doc.id) }}">{{ icon('receipt') }} Ver lançamentos deste extrato</a>
+    <a class="btn btn-ghost" href="{{ url_for('imports.upload') }}">{{ icon('upload') }} Importar outro extrato</a>
+  </div>
+</section>
+{% endblock %}

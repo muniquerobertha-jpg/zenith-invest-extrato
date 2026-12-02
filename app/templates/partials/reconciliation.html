@@ -1,0 +1,11 @@
+{% set rc = {'conferido': ('ok', 'checkcircle', 'Saldos conferidos'), 'divergente': ('error', 'alert', 'Saldos não conferem'), 'insuficiente': ('info', 'info', 'Reconciliação não disponível')}[recon.status] %}
+<section class="notice {{ rc[0] }}" aria-labelledby="recon-title">
+  {{ icon(rc[1]) }}
+  <div>
+    <strong id="recon-title">{{ rc[2] }}</strong>
+    {{ recon.mensagem }}
+    {% if recon.checks %}
+    <ul>{% for c in recon.checks %}<li><span class="badge {{ 'b-fato' if c.ok else 'b-neg' }}">{{ 'confere' if c.ok else 'não confere' }}</span> {{ c.nome }}: <span class="money-sensitive">{{ c.detalhe }}</span></li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+</section>

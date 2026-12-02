@@ -1,5 +1,6 @@
 {% extends "base_public.html" %}
 {% block title %}Entenda seu extrato{% endblock %}
+{% from "partials/macros.html" import numbered_steps with context %}
 {% block content %}
 <section class="hero">
   <div class="reveal">
@@ -49,12 +50,12 @@
     <h2>Como funciona</h2>
     <p class="muted">Quatro passos. Nenhum dado entra no seu painel sem passar pela sua revisão.</p>
   </div>
-  <div class="steps">
-    <div class="step"><h3>Baixe o extrato</h3><p>No app ou site do seu banco, exporte o extrato em OFX, CSV, XLSX ou PDF.</p></div>
-    <div class="step"><h3>Envie para o Zenith</h3><p>Identificamos o formato, lemos datas, descrições, valores e saldos. PDFs digitalizados passam por OCR.</p></div>
-    <div class="step"><h3>Revise</h3><p>Confira o que foi lido, ajuste categorias e veja avisos sobre qualquer dado incerto ou repetido.</p></div>
-    <div class="step"><h3>Entenda</h3><p>Painel, análises e relatórios em linguagem simples, atualizados com o que você confirmou.</p></div>
-  </div>
+  {{ numbered_steps([
+    ("Baixe o extrato", "No app ou site do seu banco, exporte o extrato em OFX, CSV, XLSX ou PDF."),
+    ("Envie para o Zenith", "Identificamos o formato, lemos datas, descrições, valores e saldos. PDFs digitalizados passam por OCR."),
+    ("Revise", "Confira o que foi lido, ajuste categorias e veja avisos sobre qualquer dado incerto ou repetido."),
+    ("Entenda", "Painel, análises e relatórios em linguagem simples, atualizados com o que você confirmou."),
+  ]) }}
 </section>
 
 <section class="section">
