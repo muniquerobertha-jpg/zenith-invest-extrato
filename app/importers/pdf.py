@@ -259,7 +259,7 @@ def _parse_nubank_pages(texts: list[str], warnings: list[str]) -> tuple[list[Par
         r"^(transferencia|pagamento|compra|pix|boleto|aplicacao|resgate|rendimento|"
         r"deposito|saque|debito|credito|estorno|recarga|taxa|tarifa)", re.I
     )
-    money_rx = re.compile(r"([+\-−]?\s*(?:R\$\s*)?\d{1,3}(?:\.\d{3})*,\d{2}|[+\-−]?\s*(?:R\$\s*)?\d+,\d{2})\s*$")
+    money_rx = re.compile(r"([+\-−]?(?:R\$\s*)?\d{1,3}(?:\.\d{3})*,\d{2}|[+\-−]?(?:R\$\s*)?\d+,\d{2})\s*$")
 
     def signed(desc: str, amount: int, explicit: bool) -> int:
         if explicit:
