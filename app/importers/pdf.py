@@ -355,12 +355,12 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
                 body = line[dm.end(): tail.start()].strip()
                 if SUMMARY_ROW.search(norm(body)):
                     # Saldo final/anterior é metadado do extrato, não lançamento.
-                    if is_balance_row(body):
+                    if "saldo" in norm(body):
                         try:
                             values = [v.strip() for v in AMOUNT_RX.findall(tail.group(1)) if v.strip()]
                             if values:
                                 balance_value = parse_amount(_clean_amount_token(values[-1]), decimal_hint=",")
-                                if re.search(r"saldo\s+(?:final|atual|disponivel|total)", norm(body)):
+                                if "final" in norm(body) or "atual" in norm(body):
                                     res.statement_balance_cents = balance_value
                                     res.statement_balance_date = d
                                 elif res.opening_balance_cents is None:
