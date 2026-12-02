@@ -269,7 +269,7 @@ def _parse_nubank_pages(texts: list[str], warnings: list[str]) -> tuple[list[Par
         r"^(transferencia|pagamento|compra|pix|boleto|aplicacao|resgate|rendimento|"
         r"deposito|saque|debito|credito|estorno|recarga|taxa|tarifa)", re.I
     )
-    money_rx = re.compile(r"([+\-−]?(?:R\$\s*)?\d{1,3}(?:\.\d{3})*,\d{2}|[+\-−]?(?:R\$\s*)?\d+,\d{2})\s*$")
+    money_rx = re.compile(r"([+\-−]?(?:R\$\s*)?\d{1,3}(?:\.\d{3})*,\d{2}(?:[-−])?|[+\-−]?(?:R\$\s*)?\d+,\d{2}(?:[-−])?)\s*$")
 
     def signed(desc: str, amount: int, explicit: bool) -> int:
         if explicit:
@@ -309,7 +309,7 @@ def _parse_nubank_pages(texts: list[str], warnings: list[str]) -> tuple[list[Par
                 raw_amount = parse_amount(token, decimal_hint=",")
             except AmountParseError:
                 continue
-            explicit = token.startswith(("-", "+"))
+            explicit = token.startswith(("-", "+")) or token.endswith(("-", "−"))
             amount = signed(desc, raw_amount, explicit)
             txs.append(ParsedTransaction(
                 description=desc, date=current_date, amount_cents=amount,
