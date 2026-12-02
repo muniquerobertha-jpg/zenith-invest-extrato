@@ -219,8 +219,15 @@ def can_auto_confirm(user_id: int, doc_id: int) -> bool:
             return False
     if review_blockers(user_id, doc_id):
         return False
-    # Sem saldos inicial e final que fechem exatamente, não há prova independente
-    # suficiente para pular a revisão, mesmo em OFX/CSV/XLSX.
+    # Só pula a revisão quando o próprio documento informa saldo inicial e final,
+    # e a soma integral das movimentações fecha exatamente com o saldo bancário.
+    # Saldos por linha, isoladamente, não substituem a conferência global do extrato.
+    balances = db.execute(
+        "SELECT opening_balance_cents, statement_balance_cents FROM documents WHERE id=? AND user_id=?",
+        (doc_id, user_id),
+    ).fetchone()
+    if balances["opening_balance_cents"] is None or balances["statement_balance_cents"] is None:
+        return False
     return reconcile_document(user_id, doc_id).get("status") == "conferido"
 
 
