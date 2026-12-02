@@ -71,13 +71,22 @@ def data_range(user_id: int) -> tuple[date | None, date | None]:
 class Totals:
     income: int = 0
     expenses: int = 0          # valor positivo (soma das saídas)
-    transfers_in: int = 0
+    transfers_in: int = 0      # todas as movimentações fora dos totais (contas próprias + investimentos)
     transfers_out: int = 0
+    own_in: int = 0            # transferências entre contas próprias
+    own_out: int = 0
+    invest_in: int = 0         # resgates de investimentos
+    invest_out: int = 0        # aplicações em investimentos
     count: int = 0
 
     @property
     def result(self) -> int:
         return self.income - self.expenses
+
+    @property
+    def invest_net(self) -> int:
+        """Quanto foi, em termos líquidos, destinado a investimentos (aplicações − resgates)."""
+        return self.invest_out - self.invest_in
 
 
 def totals(txs: list[dict]) -> Totals:
@@ -86,10 +95,19 @@ def totals(txs: list[dict]) -> Totals:
         a = x["amount_cents"]
         t.count += 1
         if x["is_transfer"]:
+            invest = x.get("category") == "investimentos"
             if a > 0:
                 t.transfers_in += a
+                if invest:
+                    t.invest_in += a
+                else:
+                    t.own_in += a
             else:
                 t.transfers_out += -a
+                if invest:
+                    t.invest_out += -a
+                else:
+                    t.own_out += -a
         elif a > 0:
             t.income += a
         else:
@@ -106,8 +124,8 @@ def by_month(txs: list[dict]) -> list[dict]:
         m = months[ym]
         m.income += sub.income
         m.expenses += sub.expenses
-        m.transfers_in += sub.transfers_in
-        m.transfers_out += sub.transfers_out
+        for campo in ("transfers_in", "transfers_out", "own_in", "own_out", "invest_in", "invest_out"):
+            setattr(m, campo, getattr(m, campo) + getattr(sub, campo))
         m.count += 1
     if not months:
         return []
@@ -144,6 +162,22 @@ def by_category(txs: list[dict]) -> list[dict]:
             "nature": cat.nature(k),
         })
     return out
+
+
+def income_by_category(txs: list[dict]) -> list[dict]:
+    """Entradas por categoria (sem transferências próprias nem resgates)."""
+    sums: dict[str, int] = defaultdict(int)
+    counts: dict[str, int] = defaultdict(int)
+    for x in txs:
+        if x["is_transfer"] or x["amount_cents"] <= 0:
+            continue
+        k = x["category"] or "outros"
+        sums[k] += x["amount_cents"]
+        counts[k] += 1
+    total = sum(sums.values())
+    return [{"key": k, "label": cat.label(k), "color": cat.color(k), "total": v, "count": counts[k],
+             "share": (v * 1000 // total) / 10 if total else 0}
+            for k, v in sorted(sums.items(), key=lambda kv: -kv[1])]
 
 
 def top_expenses(txs: list[dict], n: int = 8) -> list[dict]:
