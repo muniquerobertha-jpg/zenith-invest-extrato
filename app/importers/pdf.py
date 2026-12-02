@@ -187,6 +187,66 @@ def _detect_institution(text: str) -> str | None:
     return None
 
 
+
+def _parse_asaas_pages(texts: list[str], year: int | None) -> list[ParsedTransaction]:
+    """Parser Asaas: data e descrição podem aparecer em linhas/páginas distintas."""
+    out: list[ParsedTransaction] = []
+    pending_date = None
+    pending_desc = ""
+    previous: ParsedTransaction | None = None
+    starts = re.compile(r"^(cobranca recebida|taxa |transacao via pix|pagamento de conta|estorno)", re.I)
+
+    def amount_at_end(value: str):
+        m = re.search(r"(R\$\s*[-−]?\s*\d{1,3}(?:\.\d{3})*,\d{2}|R\$\s*[-−]?\s*\d+,\d{2}|[-−]\s*\d{1,3}(?:\.\d{3})*,\d{2}|[-−]\s*\d+,\d{2})\s*$", value)
+        if not m:
+            return None, value
+        try:
+            return parse_amount(m.group(1).replace("−", "-"), decimal_hint=","), value[:m.start()].strip()
+        except AmountParseError:
+            return None, value
+
+    for pno, page in enumerate(texts, 1):
+        for lno, raw in enumerate(page.splitlines(), 1):
+            line = re.sub(r"\s+", " ", raw).strip()
+            if not line:
+                continue
+            low = norm(line)
+            if low.startswith(("data movimentacoes", "asaas gestao", "cnpj:", "extrato gerado", "saldo inicial", "saldo final")):
+                continue
+            dm = re.match(r"^(\d{2}/\d{2}/\d{4})\s*(.*)$", line)
+            if dm:
+                pending_date = parse_date(dm.group(1))[0]
+                rest = dm.group(2).strip()
+                if not rest:
+                    continue
+                line = rest
+            amount, desc = amount_at_end(line)
+            if amount is not None and pending_date:
+                description = " ".join(x for x in (pending_desc, desc) if x).strip()
+                if description and not is_balance_row(description):
+                    out.append(ParsedTransaction(
+                        description=description, date=pending_date, amount_cents=amount,
+                        row_ref=f"página {pno}, linha {lno}", kind_hint="explicito",
+                        raw={"pagina": str(pno), "layout": "asaas", "linha": raw.strip()},
+                    ))
+                    previous = out[-1]
+                pending_desc = ""
+                pending_date = None
+                continue
+            if starts.match(low):
+                # Uma nova descrição sem data pode anteceder a linha com data/valor.
+                if pending_desc and pending_date:
+                    pending_desc += " " + line
+                else:
+                    pending_desc = line
+                continue
+            if previous is not None and not dm and len(line) < 70 and not re.search(r"(pagina|saldo|total|extrato|agencia|ouvidoria|www\\.)", low):
+                previous.description = (previous.description + " " + line).strip()
+                continue
+            if pending_date and line:
+                pending_desc = (pending_desc + " " + line).strip()
+    return out
+
 def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult:
     texts, ocr_pages, warnings = extract_pages(data, max_pages=max_pages, max_ocr_pages=max_ocr_pages)
     full = "\n".join(texts)
@@ -209,8 +269,11 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
     if m:
         res.account_id = m.group(1).strip()
 
+    if res.institution == "Asaas":
+        res.transactions = _parse_asaas_pages(texts, year)
     current: ParsedTransaction | None = None
-    for pno, text in enumerate(texts, start=1):
+    if not res.transactions:
+      for pno, text in enumerate(texts, start=1):
         for lno, line in enumerate(text.splitlines(), start=1):
             if not line.strip():
                 continue
