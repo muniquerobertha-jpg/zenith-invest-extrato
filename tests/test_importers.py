@@ -166,3 +166,40 @@ def test_row_limit():
 
 def test_pdf_lines_fixture_unchanged():
     assert len(PDF_LINES) == 10
+
+
+def test_pdf_nubank_daily_header_synthetic():
+    # Reproduz o layout do extrato: data diária separada e totais que não são lançamentos.
+    lines = [
+        "Nu Pagamentos S.A. Nubank",
+        "Período: 01/01/2025 a 31/01/2025",
+        "Saldo inicial R$ 71,18",
+        "03 JAN 2025",
+        "Transferência recebida de Pessoa Exemplo R$ 100,00",
+        "Total de entradas R$ 100,00",
+        "04 JAN 2025",
+        "Pagamento de boleto Escola Exemplo R$ 25,00",
+        "Total de saídas R$ 25,00",
+        "Saldo final do período R$ 146,18",
+    ]
+    r = parse_document("nubank.pdf", pdf_text_bytes(lines))
+    assert r.institution == "Nubank"
+    assert len(r.transactions) == 2
+    assert totals(r) == (10000, 2500)
+    assert r.opening_balance_cents == 7118
+    assert r.statement_balance_cents == 14618
+
+
+def test_pdf_asaas_synthetic_detects_bank_and_transactions():
+    lines = [
+        "Asaas Gestão Financeira",
+        "Extrato de movimentações",
+        "Período: 14/05/2026 a 21/05/2026",
+        "14/05/2026 Cobrança recebida Cliente Exemplo R$ 25,00",
+        "15/05/2026 Taxa do Pix R$ 1,99-",
+        "16/05/2026 Mensageria R$ 0,99-",
+    ]
+    r = parse_document("asaas.pdf", pdf_text_bytes(lines))
+    assert r.institution == "Asaas"
+    assert len(r.transactions) == 3
+    assert totals(r) == (2500, 298)
