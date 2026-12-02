@@ -1,5 +1,5 @@
 {% extends "base_app.html" %}
-{% from "partials/macros.html" import csrf with context %}
+{% from "partials/macros.html" import csrf, import_stepper with context %}
 {% block title %}Revisar importação{% endblock %}
 {% block crumb %}Importar extrato · Revisão{% endblock %}
 {% block content %}
@@ -10,6 +10,8 @@
     <p>Formato {{ doc.format }}, lido por {{ doc.method }}. Ajuste o que precisar e confirme para levar ao painel. A descrição original de cada lançamento é preservada.</p>
   </div>
 </div>
+
+{{ import_stepper(2) }}
 
 <div class="grid g-4">
   <div class="panel"><div class="stat"><span class="ic-wrap ic-pri">{{ icon('list', 'lg') }}</span><div><div class="kpi-label">Lançamentos lidos</div><div class="v">{{ summary.count }}</div><div class="xs dim">{{ summary.included }} incluídos</div></div></div></div>
@@ -31,6 +33,19 @@
     {% else %}O arquivo não informa saldo. Nesse caso, não estimamos saldo bancário.{% endif %}
     {% if doc.period_start %}<br>Período do extrato: {{ doc.period_start|brdate }} a {{ doc.period_end|brdate }}.{% endif %}</div></div>
 </div>
+{% endif %}
+
+{% include "partials/reconciliation.html" %}
+
+{% if unparsed %}
+<section class="panel">
+  <div class="panel-head"><div><h2>{{ icon('scan') }} Linhas que não viraram lançamento ({{ unparsed|length }})</h2>
+    <p>Têm data ou valor, mas não foram reconhecidas como movimentação nem como saldo. Nada foi descartado em silêncio: se alguma for uma movimentação, inclua-a manualmente abaixo.</p></div></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Origem</th><th>Texto como está no documento</th></tr></thead>
+    <tbody>{% for u in unparsed %}<tr><td class="nowrap small dim">{{ u.ref }}</td><td class="desc-orig money-sensitive" style="font-size:.82rem">{{ u.texto }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
 {% endif %}
 
 <form method="post" class="panel flush" data-loading>
@@ -56,7 +71,7 @@
           <label class="check"><input type="checkbox" name="{{ p }}include" value="1" data-row-include {{ 'checked' if r.include }}><span class="sr-only">Incluir lançamento</span><span class="xs dim">{{ r.row_ref }}</span></label></td>
         <td class="c-date"><input class="input input-sm {{ 'is-invalid' if not r.date }}" type="date" name="{{ p }}date" value="{{ r.date or '' }}" aria-label="Data"></td>
         <td class="c-desc" style="min-width:240px">
-          <div class="desc-main">{{ r.description_simple }}</div>
+          <div class="desc-main">{{ r.description_simple }}{% if r.origin == 'manual' %} <span class="badge b-sugestao">incluído por você</span>{% endif %}</div>
           <div class="desc-orig">{{ r.description_original }}</div>
           {% if r.issues_list %}<div class="issues">{% for i in r.issues_list %}<span class="issue">{{ icon('alert') }}{{ i }}</span>{% endfor %}</div>{% endif %}
         </td>
@@ -96,6 +111,24 @@
     </div>
   </div>
 </form>
+<section class="panel" id="incluir">
+  <div class="panel-head"><div><h2>{{ icon('plus') }} Incluir lançamento manualmente</h2>
+    <p>Use quando uma movimentação do extrato não foi reconhecida. Ela fica marcada como “incluído por você” e só entra no painel ao confirmar.</p></div></div>
+  <form method="post" action="{{ url_for('imports.add_row', doc_id=doc.id) }}" class="grid g-4" style="align-items:end" data-loading>
+    {{ csrf() }}
+    <div class="field" style="margin:0"><label for="m-date">Data</label><input class="input" type="date" id="m-date" name="date" required max="{{ today }}"></div>
+    <div class="field" style="margin:0"><label for="m-desc">Descrição (como no extrato)</label><input class="input" id="m-desc" name="description" required maxlength="200"></div>
+    <div class="field" style="margin:0"><label for="m-kind">Tipo</label>
+      <select class="select" id="m-kind" name="kind" required><option value="">Escolha</option><option value="entrada">Entrada</option><option value="saida">Saída</option></select></div>
+    <div class="field" style="margin:0"><label for="m-amount">Valor</label><input class="input" id="m-amount" name="amount" inputmode="decimal" placeholder="0,00" required></div>
+    <div class="field" style="margin:0"><label for="m-cat">Categoria</label>
+      <select class="select" id="m-cat" name="category"><option value="">Sugerir automaticamente</option>{% for k, c in CATEGORIES.items() %}<option value="{{ k }}">{{ c[0] }}</option>{% endfor %}</select></div>
+    <label class="switch" style="margin-bottom:.6rem"><input type="checkbox" name="transfer" value="1"><span class="small">Transferência entre minhas contas</span></label>
+    <div></div>
+    <button class="btn btn-soft" type="submit"><span class="spinner"></span>{{ icon('plus') }}<span class="btn-label-idle">Incluir na revisão</span></button>
+  </form>
+</section>
+
 <form method="post" action="{{ url_for('imports.discard', doc_id=doc.id) }}" style="display:flex;justify-content:flex-end">
   {{ csrf() }}
   <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Descartar esta importação? O arquivo e os lançamentos lidos serão apagados.">{{ icon('trash') }} Descartar importação</button>
