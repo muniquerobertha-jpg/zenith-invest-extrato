@@ -195,14 +195,14 @@ def _parse_asaas_pages(texts: list[str], year: int | None) -> list[ParsedTransac
     pending_date = None
     pending_desc = ""
     previous: ParsedTransaction | None = None
-    starts = re.compile(r"^(cobranca recebida|taxa |transacao via pix|pagamento de conta|estorno)", re.I)
+    starts = re.compile(r"^(cobranca recebida|taxa |mensageria|transacao via pix|pagamento de conta|estorno)", re.I)
 
     def amount_at_end(value: str):
         m = re.search(r"(R\$\s*[-−]?\s*\d{1,3}(?:\.\d{3})*,\d{2}|R\$\s*[-−]?\s*\d+,\d{2}|[-−]\s*\d{1,3}(?:\.\d{3})*,\d{2}|[-−]\s*\d+,\d{2})\s*$", value)
         if not m:
             return None, value
         try:
-            return parse_amount(m.group(1).replace("−", "-"), decimal_hint=","), value[:m.start()].strip()
+            return parse_amount(m.group(1).replace("−", "-").replace("R$", "").strip(), decimal_hint=","), value[:m.start()].strip()
         except AmountParseError:
             return None, value
 
