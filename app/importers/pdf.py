@@ -140,6 +140,16 @@ def _clean_amount_token(tok: str) -> str:
     return tok.replace("−", "-").strip()
 
 
+def _is_summary_line(value: str) -> bool:
+    """Reconhece totais/resumos mesmo quando o PDF separa data e descrição em linhas."""
+    value = norm(value).lstrip("-:| ")
+    return bool(re.match(
+        r"^(?:total(?:\\s+(?:de|das|dos))?\\s+(?:entradas?|saidas?|creditos?|debitos?|lancamentos?|movimentacoes?)|"
+        r"resumo(?:\\s+do\\s+periodo)?|quantidade\\s+de\\s+lancamentos?)\\b",
+        value,
+    ))
+
+
 SUMMARY_ROW = re.compile(
     r"\b(total(?:\s+(?:de|das|dos))?\s+(?:entradas?|sa[ií]das?|cr[eé]ditos?|d[eé]bitos?|lan[cç]amentos?|movimenta[cç][oõ]es?)|"
     r"resumo(?:\s+do\s+per[ií]odo)?|quantidade\s+de\s+lan[cç]amentos?|"
@@ -259,7 +269,7 @@ def _parse_nubank_pages(texts: list[str], warnings: list[str]) -> tuple[list[Par
         r"^(transferencia|pagamento|compra|pix|boleto|aplicacao|resgate|rendimento|"
         r"deposito|saque|debito|credito|estorno|recarga|taxa|tarifa)", re.I
     )
-    money_rx = re.compile(r"([+\-−]?(?:R\$\s*)?\d{1,3}(?:\.\d{3})*,\d{2}|[+\-−]?(?:R\$\s*)?\d+,\d{2})\s*$")
+    money_rx = re.compile(r"([+\-−]?(?:R\$\s*)?\d{1,3}(?:\.\d{3})*,\d{2}(?:[-−])?|[+\-−]?(?:R\$\s*)?\d+,\d{2}(?:[-−])?)\s*$")
 
     def signed(desc: str, amount: int, explicit: bool) -> int:
         if explicit:
@@ -299,7 +309,7 @@ def _parse_nubank_pages(texts: list[str], warnings: list[str]) -> tuple[list[Par
                 raw_amount = parse_amount(token, decimal_hint=",")
             except AmountParseError:
                 continue
-            explicit = token.startswith(("-", "+"))
+            explicit = token.startswith(("-", "+")) or token.endswith(("-", "−"))
             amount = signed(desc, raw_amount, explicit)
             txs.append(ParsedTransaction(
                 description=desc, date=current_date, amount_cents=amount,
@@ -355,6 +365,11 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
       for pno, text in enumerate(texts, start=1):
         for lno, line in enumerate(text.splitlines(), start=1):
             if not line.strip():
+                continue
+            # Alguns PDFs extraem a data numa linha e o resumo na seguinte.
+            # Nunca anexar nem importar totais como se fossem movimentações.
+            if _is_summary_line(line):
+                current = None
                 continue
             dm = DATE_START.match(line)
             tail = TRAILING_AMOUNTS.search(line)
