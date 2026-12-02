@@ -140,6 +140,16 @@ def _clean_amount_token(tok: str) -> str:
     return tok.replace("−", "-").strip()
 
 
+def _is_summary_line(value: str) -> bool:
+    """Reconhece totais/resumos mesmo quando o PDF separa data e descrição em linhas."""
+    value = norm(value).lstrip("-:| ")
+    return bool(re.match(
+        r"^(?:total(?:\\s+(?:de|das|dos))?\\s+(?:entradas?|saidas?|creditos?|debitos?|lancamentos?|movimentacoes?)|"
+        r"resumo(?:\\s+do\\s+periodo)?|quantidade\\s+de\\s+lancamentos?)\\b",
+        value,
+    ))
+
+
 SUMMARY_ROW = re.compile(
     r"\b(total(?:\s+(?:de|das|dos))?\s+(?:entradas?|sa[ií]das?|cr[eé]ditos?|d[eé]bitos?|lan[cç]amentos?|movimenta[cç][oõ]es?)|"
     r"resumo(?:\s+do\s+per[ií]odo)?|quantidade\s+de\s+lan[cç]amentos?|"
@@ -355,6 +365,11 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
       for pno, text in enumerate(texts, start=1):
         for lno, line in enumerate(text.splitlines(), start=1):
             if not line.strip():
+                continue
+            # Alguns PDFs extraem a data numa linha e o resumo na seguinte.
+            # Nunca anexar nem importar totais como se fossem movimentações.
+            if _is_summary_line(line):
+                current = None
                 continue
             dm = DATE_START.match(line)
             tail = TRAILING_AMOUNTS.search(line)
