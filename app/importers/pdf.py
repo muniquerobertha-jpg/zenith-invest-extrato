@@ -350,7 +350,7 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
     year_note_added = False
     nfull = norm(full)
     res.institution = _detect_institution(full)
-    m = re.search(r"conta(?:\s+corrente)?[:\s]+(\d[\d\-./ ]{3,20})", nfull)
+    m = re.search(r"conta(?:\s+corrente)?[:\s]+(\d[\d\-./]{3,20})(?![\d\-./])", nfull)
     if m:
         res.account_id = m.group(1).strip()
 
