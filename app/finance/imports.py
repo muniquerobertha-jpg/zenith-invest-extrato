@@ -204,7 +204,7 @@ def can_auto_confirm(user_id: int, doc_id: int) -> bool:
         "SELECT format, unparsed FROM documents WHERE id=? AND user_id=? AND status='revisao'",
         (doc_id, user_id),
     ).fetchone()
-    if not doc or doc["format"] not in {"OFX", "CSV", "XLSX"}:
+    if not doc or doc["format"] not in {"CSV", "XLSX"}:
         return False
     if json.loads(doc["unparsed"] or "[]"):
         return False
