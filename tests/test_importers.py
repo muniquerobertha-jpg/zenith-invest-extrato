@@ -98,6 +98,21 @@ def test_pdf_year_crossing():
     assert [t.amount_cents for t in r.transactions] == [-1000, -2000]
 
 
+def test_pdf_ignores_summary_totals_and_detects_nubank():
+    lines = [
+        "Nubank Nu Pagamentos S.A.",
+        "Período: 01/10/2026 a 31/10/2026",
+        "03/10 PIX RECEBIDO FULANO 100,00",
+        "04/10 COMPRA MERCADO 25,00-",
+        "Total de entradas 100,00",
+        "Total de saídas 25,00",
+    ]
+    r = parse_document("nubank.pdf", pdf_text_bytes(lines))
+    assert r.institution == "Nubank"
+    assert len(r.transactions) == 2
+    assert totals(r) == (10000, 2500)
+
+
 def test_pdf_without_transactions():
     with pytest.raises(ParseError, match="não encontramos linhas"):
         parse_document("a.pdf", pdf_text_bytes(["Olá, este PDF não é um extrato."]))
