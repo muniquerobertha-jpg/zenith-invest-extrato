@@ -180,6 +180,7 @@ def _detect_institution(text: str) -> str | None:
         ("Unicred", ("unicred",)),
         ("InfinitePay", ("infinitepay", "cloudwalk")),
         ("SumUp", ("sumup",)),
+        ("Asaas", ("asaas", "gestao financeira instituicao de pagamento")),
     )
     for label, aliases in banks:
         if any(alias in n for alias in aliases):
