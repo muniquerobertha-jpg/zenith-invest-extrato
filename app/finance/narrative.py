@@ -9,7 +9,8 @@ from . import categories as cat
 from .analytics import month_label
 
 
-def summary(t, cats: list[dict], months: list[dict], rec: list[dict], balance: dict, period_label: str) -> list[dict]:
+def summary(t, cats: list[dict], months: list[dict], rec: list[dict], balance: dict, period_label: str,
+            comparison: dict | None = None, series: dict | None = None, n_alerts: int = 0) -> list[dict]:
     """Lista de frases: {"text", "kind": fato|hipotese|limite}."""
     out: list[dict] = []
     if t.count == 0:
@@ -45,11 +46,38 @@ def summary(t, cats: list[dict], months: list[dict], rec: list[dict], balance: d
             out.append({"kind": "fato", "text": (
                 f"Em {month_label(a['month'], True)} você gastou {format_brl(abs(diff))} {word} do que em {month_label(b['month'], True)}."
             )})
-    if t.transfers_in or t.transfers_out:
+    if comparison:
+        subiram = [c for c in comparison["categories"] if c["diff"] > 0 and c["before"] > 0]
+        cairam = [c for c in comparison["categories"] if c["diff"] < 0]
+        if subiram:
+            c = max(subiram, key=lambda c: c["diff"])
+            out.append({"kind": "fato", "text": (
+                f"Em relação ao período anterior, a despesa que mais aumentou foi {c['label']}: "
+                f"de {format_brl(c['before'])} para {format_brl(c['now'])}."
+            )})
+        if cairam:
+            c = min(cairam, key=lambda c: c["diff"])
+            out.append({"kind": "fato", "text": (
+                f"A que mais diminuiu foi {c['label']}: de {format_brl(c['before'])} para {format_brl(c['now'])}."
+            )})
+    if t.invest_out or t.invest_in:
+        texto = f"Você aplicou {format_brl(t.invest_out)} em investimentos"
+        if t.invest_in:
+            texto += f" e resgatou {format_brl(t.invest_in)}"
+        out.append({"kind": "fato", "text": texto + ". Isso não conta como gasto: é dinheiro guardado ou retirado de aplicações."})
+    if t.own_in or t.own_out:
         out.append({"kind": "fato", "text": (
-            f"Movimentações entre suas contas e investimentos (entradas de {format_brl(t.transfers_in)} e saídas de "
-            f"{format_brl(t.transfers_out)}) aparecem separadas porque não são ganho nem consumo."
+            f"Transferências entre suas próprias contas (saíram {format_brl(t.own_out)} e entraram {format_brl(t.own_in)}) "
+            "ficam fora das entradas e saídas, porque não são ganho nem consumo."
         )})
+    if series and series.get("kind") == "saldo_informado" and len(series.get("points", [])) >= 2:
+        p0, p1 = series["points"][0], series["points"][-1]
+        out.append({"kind": "fato", "text": (
+            f"Pelo saldo informado nos extratos, sua conta foi de {format_brl(p0['value'])} em "
+            f"{p0['date'][8:10]}/{p0['date'][5:7]} para {format_brl(p1['value'])} em {p1['date'][8:10]}/{p1['date'][5:7]}."
+        )})
+    if n_alerts:
+        out.append({"kind": "fato", "text": f"{n_alerts} ponto(s) merecem sua atenção: veja a lista de alertas."})
     if balance.get("available"):
         out.append({"kind": "fato", "text": f"Saldo mais recente informado nos extratos: {format_brl(balance['total'])}."})
     else:
