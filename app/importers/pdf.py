@@ -192,6 +192,11 @@ def _detect_institution(text: str) -> str | None:
         ("SumUp", ("sumup",)),
         ("Asaas", ("asaas", "gestao financeira instituicao de pagamento")),
     )
+    # Prioriza a instituição emissora indicada no rodapé legal do extrato Nu.
+    # O documento pode citar Santander, Caixa, BRB etc. como bancos de origem/destino
+    # de transferências; esses nomes não identificam o banco que gerou o PDF.
+    if any(marker in n for marker in ("nu pagamentos s.a.", "nu financeira s.a.", "nubank")):
+        return "Nubank"
     for label, aliases in banks:
         if any(alias in n for alias in aliases):
             return label
@@ -345,7 +350,7 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
     year_note_added = False
     nfull = norm(full)
     res.institution = _detect_institution(full)
-    m = re.search(r"conta(?:\s+corrente)?[:\s]+(\d[\d\-./ ]{3,20})", nfull)
+    m = re.search(r"conta(?:\s+corrente)?[:\s]+(\d[\d\-./]{3,20})(?![\d\-./])", nfull)
     if m:
         res.account_id = m.group(1).strip()
 

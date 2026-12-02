@@ -252,3 +252,45 @@ def test_pdf_ignores_nubank_summary_when_pdf_splits_description_from_date():
     assert len(r.transactions) == 2
     assert totals(r) == (10000, 2500)
     assert all("Total de" not in t.description for t in r.transactions)
+
+
+def test_real_nubank_layout_prioritizes_issuer_over_banks_in_pix_details():
+    lines = [
+        "Robertha Munique Oliveira Martins Ferreira",
+        "CPF •••.803.641-•• Agência 0001 Conta",
+        "5418387-7",
+        "01 DE JANEIRO DE 2025 a 31 DE JANEIRO DE 2025 VALORES EM R$",
+        "Saldo inicial 71,18",
+        "Rendimento líquido +0,00",
+        "Saldo final do período R$ 46,21",
+        "Total de entradas +29.724,37",
+        "Total de saídas -29.749,34",
+        "Movimentações",
+        "04 JAN 2025 Total de saídas - 35,00",
+        "Transferência enviada pelo Pix Edilene Maria Da Silva - CAIXA ECONOMICA FEDERAL (0104) 35,00",
+        "07 JAN 2025 Total de saídas - 35,00",
+        "Transferência enviada pelo Pix Edilene Maria Da Silva - CAIXA ECONOMICA FEDERAL (0104) 35,00",
+        "08 JAN 2025 Total de entradas + 11.829,43",
+        "Transferência recebida pelo Pix ROBERTHA MUNIQUE - BRB - BCO DE BRASILIA S.A. (0070) 11.829,43",
+        "09 JAN 2025 Total de entradas + 1.399,00",
+        "Transferência recebida pelo Pix SUZULEIDE BARROS - BCO SANTANDER (BRASIL) S.A. (0033) 1.399,00",
+        "10 JAN 2025 Total de entradas + 205,50",
+        "Transferência recebida pelo Pix ROBERTHA MUNIQUE - BRB (0070) 100,00",
+        "Transferência recebida pelo Pix Jhoyce Hayne - MERCADO PAGO IP LTDA. (0323) 105,50",
+        "Total de saídas - 13.290,95",
+        "Pagamento de boleto efetuado COL IDEAL FUNDAMENTAL LTDA 1.201,74",
+        "Aplicação RDB 5.000,00",
+        "Transferência enviada pelo Pix MARIA EDUARDA - BRB (0070) 960,00",
+        "Aplicação RDB 4.500,00",
+        "Nu Financeira S.A. - Sociedade de Crédito, Financiamento e Investimento",
+        "Nu Pagamentos S.A. - Instituição de Pagamento",
+    ]
+    r = parse_document("NU_54183877_01JAN2025_31JAN2025.pdf", pdf_text_bytes(lines))
+    assert r.institution == "Nubank"
+    assert r.account_id == "5418387-7"
+    assert len(r.transactions) == 10
+    assert all(not t.description.lower().startswith("total de") for t in r.transactions)
+    assert r.transactions[0].amount_cents == -3500
+    assert r.transactions[2].amount_cents == 1182943
+    assert r.opening_balance_cents == 7118
+    assert r.statement_balance_cents == 4621

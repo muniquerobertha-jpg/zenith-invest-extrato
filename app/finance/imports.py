@@ -49,9 +49,23 @@ def user_rules(user_id: int) -> list[tuple[str, str]]:
 def _get_or_create_account(user_id: int, parsed: ParseResult, chosen_account_id: int | None) -> int | None:
     db = get_db()
     if chosen_account_id:
-        row = db.execute("SELECT id FROM accounts WHERE id=? AND user_id=?", (chosen_account_id, user_id)).fetchone()
+        row = db.execute(
+            "SELECT id, institution, external_id FROM accounts WHERE id=? AND user_id=?",
+            (chosen_account_id, user_id),
+        ).fetchone()
         if row:
-            return row["id"]
+            # A conta pré-selecionada na tela não pode sobrescrever a instituição
+            # e o número de conta identificados no próprio extrato.
+            same_institution = (
+                not parsed.institution
+                or (row["institution"] or "").strip().casefold() == parsed.institution.strip().casefold()
+            )
+            same_account = (
+                not parsed.account_id
+                or re.sub(r"\\D", "", row["external_id"] or "") == re.sub(r"\\D", "", parsed.account_id)
+            )
+            if same_institution and same_account:
+                return row["id"]
     if parsed.account_id:
         # O número da conta não é global: bancos diferentes podem ter a mesma
         # numeração. Só reutilizamos a conta quando instituição e identificador
