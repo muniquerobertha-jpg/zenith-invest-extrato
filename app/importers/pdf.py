@@ -520,5 +520,5 @@ def _guess_sign(desc: str, magnitude: int, tx: ParsedTransaction) -> int:
     if OUT_WORDS.search(d):
         tx.issues.append("Saída sugerida pela descrição; sem saldo de conferência.")
         return -magnitude
-    tx.issues.append("Tipo não identificado com segurança; sinal provisório mantido para revisão.")
+    tx.issues.append("Tipo (entrada ou saída) não identificado com segurança; sinal provisório mantido para revisão.")
     return -magnitude
