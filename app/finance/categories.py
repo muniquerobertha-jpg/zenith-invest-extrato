@@ -54,7 +54,7 @@ _RULES: list[tuple[str, str, float]] = [
     # Investimentos
     (r"\b(aplicacao|aplic\b|resgate|cdb|lci|lca|tesouro|poupanca|invest|corretora|rdb|fundo|previdencia|xp invest|rico|clear)\b", "investimentos", 0.8),
     # Receitas
-    (r"\b(salario|salário|folha|pagamento de salario|proventos|pro labore|pro-labore|rendimento|remuneracao|dividendo|juros sobre capital|reembolso|cashback|estorno|devolucao)\b", "receitas", 0.8),
+    (r"\b(salario|salário|folha|pagamento de salario|proventos|pro labore|pro-labore|rendimento(?:s)?|rendimento do dinheiro guardado|rendimento de aplicacao|remuneracao|remuneracao de saldo|dividendo(?:s)?|juros sobre capital|credito de juros|reembolso|cashback|estorno|devolucao|resgate)\b", "receitas", 0.9),
     # Assinaturas
     (r"\b(netflix|spotify|disney|hbo|max\b|prime video|amazon prime|youtube premium|deezer|globoplay|apple\.com|icloud|google one|google storage|paramount|crunchyroll|chatgpt|openai|adobe|microsoft 365|office 365|dropbox|canva|assinatura|anthropic|claude\.ai)\b", "assinaturas", 0.9),
     # Moradia
