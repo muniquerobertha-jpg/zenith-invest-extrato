@@ -57,7 +57,7 @@ Esses lançamentos ainda não entram nos números abaixo. <a href="{{ url_for('i
   </section>
 
   <section class="panel reveal" aria-labelledby="sum-title">
-    <div class="panel-head"><div><h2 id="sum-title">{{ icon('sparkles') }} Resumo em linguagem simples</h2><p>Cada frase vem de um cálculo; sugestões e hipóteses estão marcadas.</p></div></div>
+    <div class="panel-head"><div><h2 id="sum-title">{{ icon('file') }} Resumo em linguagem simples</h2><p>Cada frase vem de um cálculo; sugestões e hipóteses estão marcadas.</p></div></div>
     <div class="story"><ul>
       {% for s in summary %}<li>{{ kind_badge(s.kind) }}<span class="money-sensitive">{{ s.text }}</span></li>{% endfor %}
     </ul></div>
