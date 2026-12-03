@@ -49,22 +49,22 @@ def nature(key: str | None) -> str:
 
 # (expressão, categoria, confiança). Avaliadas em ordem; vale a primeira.
 _RULES: list[tuple[str, str, float]] = [
-    # Tarifas e impostos
-    (r"\b(tarifa|tar\b|tar\.|taxa(?:s)?(?:\s+(?:do|da|de|de\s+)?\s*(?:pix|boleto|cartao|transferencia|saque|manutencao|conta|bancaria|bancarias))?|mensageria|pacote (de )?servicos|cesta (de )?servicos|anuidade|iof|juros|multa|encargo|ir\b|irrf|darf|simples nacional|iptu|ipva|gps|inss|imposto|mensalidade conta|servicos bancarios)\b", "impostos", 0.9),
-    # Investimentos
-    (r"\b(aplicacao|aplic\b|resgate|cdb|lci|lca|tesouro|poupanca|invest|corretora|rdb|fundo|previdencia|xp invest|rico|clear)\b", "investimentos", 0.8),
-    # Receitas
-    (r"\b(salario|salário|folha|pagamento de salario|proventos|pro labore|pro-labore|rendimento(?:s)?|rendimento do dinheiro guardado|rendimento de aplicacao|remuneracao|remuneracao de saldo|dividendo(?:s)?|juros sobre capital|credito de juros|reembolso|cashback|estorno|devolucao|resgate)\b", "receitas", 0.9),
+    # Receitas financeiras específicas primeiro: "juros" isolado não significa despesa.
+    (r"\b(rendimento(?:s)?|remuneracao(?: de saldo)?|juros recebidos|juros sobre capital(?: proprio)?|credito de juros|dividendo(?:s)?|provento(?:s)?|cashback|estorno|reembolso|devolucao|salario|folha de pagamento|pro labore|deposito recebido|pix recebido|ted recebida|transferencia recebida|venda recebida|recebimento de cliente|cobranca recebida)\b", "receitas", 0.92),
+    # Aplicações, resgates e produtos de investimento permanecem identificados como investimentos.
+    (r"\b(aplicacao|aplic\b|resgate|cdb|lci|lca|tesouro|poupanca|invest(?:imento)?|corretora|rdb|fundo(?:s)? de investimento|previdencia|xp invest|rico|clear|nu invest|itau corretora|btg investimentos)\b", "investimentos", 0.88),
+    # Tarifas, tributos e juros cobrados.
+    (r"\b(tarifa|tar\b|tar\.|taxa(?:s)?(?:\s+(?:do|da|de)\s*(?:pix|boleto|cartao|transferencia|saque|manutencao|conta|bancaria|bancarias))?|mensageria|pacote (de )?servicos|cesta (de )?servicos|anuidade|iof|juros cobrados|juros de mora|multa|encargo|ir\b|irrf|darf|simples nacional|iptu|ipva|gps|inss|imposto|mensalidade conta|servicos bancarios)\b", "impostos", 0.9),
     # Assinaturas
     (r"\b(netflix|spotify|disney|hbo|max\b|prime video|amazon prime|youtube premium|deezer|globoplay|apple\.com|icloud|google one|google storage|paramount|crunchyroll|chatgpt|openai|adobe|microsoft 365|office 365|dropbox|canva|assinatura|anthropic|claude\.ai)\b", "assinaturas", 0.9),
     # Moradia
-    (r"\b(aluguel|condominio|condomínio|energia|enel|light\b|cemig|copel|celpe|coelba|cpfl|eletropaulo|sabesp|agua|saneamento|comgas|gas natural|imobiliaria|financiamento habitacional|habitacao)\b", "moradia", 0.85),
-    # Serviços (telefonia, internet)
+    (r"\b(aluguel|condominio|energia|enel|light\b|cemig|copel|celpe|coelba|cpfl|eletropaulo|sabesp|agua|saneamento|comgas|gas natural|imobiliaria|financiamento habitacional|habitacao)\b", "moradia", 0.85),
+    # Serviços
     (r"\b(vivo|claro|tim\b|oi\b|net servicos|internet|telefon|celular|fibra|lavanderia|cartorio|correios|seguro|porto seguro|mapfre|sulamerica seguros)\b", "servicos", 0.75),
     # Alimentação
-    (r"\b(ifood|i food|rappi|restaurante|lanchonete|padaria|panificadora|mercado|supermercado|supermerc|atacadao|assai|carrefour|pao de acucar|extra hiper|hortifruti|acougue|pizzaria|burger|mcdonald|bk\b|subway|starbucks|cafe|cafeteria|bar\b|emporio|sacolao|zé delivery|ze delivery|quitanda|doceria|sorveteria)\b", "alimentacao", 0.85),
+    (r"\b(ifood|i food|rappi|restaurante|lanchonete|padaria|panificadora|mercado|supermercado|supermerc|atacadao|assai|carrefour|pao de acucar|extra hiper|hortifruti|acougue|pizzaria|burger|mcdonald|bk\b|subway|starbucks|cafe|cafeteria|bar\b|emporio|sacolao|ze delivery|quitanda|doceria|sorveteria)\b", "alimentacao", 0.85),
     # Transporte
-    (r"\b(uber|99\s?app|99 pop|99pop|cabify|posto|combustivel|gasolina|shell|ipiranga|petrobras|br mania|estacionamento|estapar|sem parar|conectcar|veloe|pedagio|metro|metrô|cptm|sptrans|bilhete unico|onibus|passagem|latam|gol linhas|azul linhas|bilhete|detran|oficina|autopecas|top\b)\b", "transporte", 0.85),
+    (r"\b(uber|99\s?app|99 pop|99pop|cabify|posto|combustivel|gasolina|shell|ipiranga|petrobras|br mania|estacionamento|estapar|sem parar|conectcar|veloe|pedagio|metro|cptm|sptrans|bilhete unico|onibus|passagem|latam|gol linhas|azul linhas|bilhete|detran|oficina|autopecas|top\b)\b", "transporte", 0.85),
     # Saúde
     (r"\b(farmacia|drogaria|droga raia|drogasil|pague menos|pacheco|panvel|unimed|amil|bradesco saude|sulamerica saude|hapvida|notredame|clinica|hospital|laboratorio|exame|consulta|dentista|odonto|psicolog|fisioterapia|academia|smartfit|smart fit|bluefit)\b", "saude", 0.85),
     # Educação
@@ -73,7 +73,7 @@ _RULES: list[tuple[str, str, float]] = [
     (r"\b(cinema|cinemark|ingresso|sympla|eventim|show|teatro|parque|viagem|hotel|airbnb|booking|decolar|steam|playstation|xbox|nintendo|jogo|clube)\b", "lazer", 0.8),
     # Compras
     (r"\b(amazon|mercado livre|mercadolivre|mercadopago|shopee|magalu|magazine luiza|americanas|casas bahia|shein|aliexpress|renner|riachuelo|c&a|cea\b|zara|leroy merlin|kalunga|loja|shopping|centauro|netshoes|natura|boticario)\b", "compras", 0.75),
-    # Transferências e saques (sem destino conhecido)
+    # Transferências e saques
     (r"\b(pix|ted\b|doc\b|transf|transferencia|saque|tev\b)\b", "transferencias", 0.5),
 ]
 _COMPILED = [(re.compile(rx), cat, conf) for rx, cat, conf in _RULES]
