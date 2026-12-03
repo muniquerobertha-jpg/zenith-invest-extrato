@@ -890,3 +890,127 @@ a.rank-row:hover { background: #F6F8FA; }
   .auth-card { box-shadow:none; }
   .translate-card { box-shadow:none; }
 }
+
+
+/* =====================================================================
+   ZENITH INVEST · acabamento global de interface
+   Hierarquia, alinhamento, legibilidade e comportamento responsivo.
+   ===================================================================== */
+:root {
+  --content-gutter: clamp(1rem, 2.6vw, 2.35rem);
+  --panel-radius: 12px;
+}
+html { scroll-behavior: smooth; }
+body { min-width: 320px; }
+button, input, select, textarea { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+.shell { min-height: 100svh; }
+.sidebar { width: var(--sidebar); z-index: 25; }
+.sidebar .brand { min-height: 52px; }
+.sidebar .brand svg { flex: 0 0 34px; }
+.nav-group { gap: 4px; }
+.nav-title { margin-top: .25rem; }
+.nav-link { min-height: 42px; }
+.nav-link .ic { width: 18px; height: 18px; }
+.sidebar-foot { min-width: 0; }
+.topbar { min-height: 64px; padding-inline: var(--content-gutter); }
+.topbar .crumb { font-size: .86rem; }
+.content { max-width: 1600px; padding: clamp(1.15rem, 2.5vw, 2.4rem); gap: 1.35rem; }
+.page-head { align-items: center; padding: .2rem 0 .35rem; }
+.page-head > div:first-child { min-width: min(100%, 420px); }
+.page-head h1 { font-size: clamp(1.55rem, 1.2rem + 1.1vw, 2.15rem); line-height: 1.12; }
+.page-head p { line-height: 1.55; max-width: 58rem; }
+.page-head .actions { align-items: center; }
+.panel { border-radius: var(--panel-radius); padding: clamp(1rem, 1.5vw, 1.45rem); }
+.panel.flush { padding: 0; }
+.panel-head { align-items: center; }
+.panel-head > div { min-width: 0; }
+.grid { gap: clamp(.8rem, 1.5vw, 1.25rem); }
+.g-2, .g-3, .g-4, .g-main { min-width: 0; }
+.hero-kpi { border-radius: var(--panel-radius); }
+.kpi { border-radius: 9px; }
+.btn { min-height: 42px; }
+.btn-sm { min-height: 36px; }
+.input, .select, textarea.input { min-height: 44px; }
+.field { min-width: 0; }
+.table-wrap { max-width: 100%; overscroll-behavior-x: contain; }
+.table { min-width: 640px; }
+.table.responsive { min-width: 0; }
+.table th { padding: .85rem .9rem; }
+.table td { padding: .85rem .9rem; }
+.table .desc-main { line-height: 1.4; overflow-wrap: anywhere; }
+.table .desc-orig { overflow-wrap: anywhere; }
+.toolbar { gap: .65rem; }
+.toolbar > * { min-width: 0; }
+.summary-strip { gap: .65rem 1.4rem; align-items: center; }
+.dropzone { padding: clamp(1.3rem, 3vw, 2.25rem); }
+.notice { align-items: flex-start; line-height: 1.5; }
+.empty { padding: clamp(1.5rem, 4vw, 3rem); }
+.empty h2 { margin-top: .8rem; }
+.empty p { max-width: 38rem; margin: .45rem auto 1.2rem; line-height: 1.55; }
+.auth { min-height: 100svh; }
+.auth-form { padding: clamp(1.25rem, 4vw, 3rem); }
+.auth-card { width: min(440px, 100%); padding: clamp(1.25rem, 2vw, 2rem); }
+.auth-card form { margin-top: 1.25rem; }
+.pub-nav { min-height: 68px; }
+.pub-main { width: min(100%, 1440px); }
+.pub-footer { width: 100%; }
+.feature, .step, .translate-card, .cta-band { border-radius: 12px; }
+.feature { height: 100%; }
+.toast { max-width: min(560px, calc(100vw - 2rem)); }
+:where(a, button, input, select, textarea):focus-visible { outline-offset: 3px; }
+@media (min-width: 1500px) {
+  :root { --sidebar: 264px; }
+  .content { padding-inline: 2.6rem; }
+}
+@media (max-width: 1180px) {
+  .content { max-width: none; }
+  .g-4 { gap: .85rem; }
+}
+@media (max-width: 960px) {
+  .sidebar { width: min(320px, 88vw); }
+  .topbar { min-height: 58px; }
+  .content { padding: 1.2rem 1.1rem 6.5rem; }
+  .bottom-nav { background: rgba(255,255,255,.97); border-color: #DCE3EA; box-shadow: 0 8px 30px rgba(23,37,54,.13); }
+  .bottom-nav a, .bottom-nav button { color: #69798A; }
+  .bottom-nav .is-active { color: #234A70; }
+  .bottom-nav .is-active .ic { color: #234A70; }
+  .bottom-nav .fab { background: #234A70; box-shadow: 0 8px 18px rgba(35,74,112,.24); }
+}
+@media (max-width: 720px) {
+  .page-head { align-items: flex-start; }
+  .page-head .actions { width: 100%; }
+  .page-head .actions .btn { flex: 1 1 auto; }
+  .g-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panel-head { gap: .65rem; }
+  .panel-head h2 { font-size: 1rem; }
+  .toolbar { padding: .85rem; }
+  .toolbar .search { flex-basis: 100%; }
+  .summary-strip { padding: .8rem .9rem; gap: .55rem 1rem; }
+  .table.responsive tr { padding: .9rem; }
+  .table.responsive td.c-amount { align-self: start; }
+  .table.responsive td.c-hide { display: none; }
+  .review-row .c-full { min-width: 0; }
+  .review-row .input, .review-row .select { max-width: 100%; }
+  .review-row .cell-edit { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .review-row .cell-edit .input { flex: 1 1 100px; }
+  .auth-card { padding: 1.15rem; }
+  .hero { gap: 1.5rem; padding: 2rem 0 1.5rem; }
+  .hero h1 { font-size: clamp(2rem, 9vw, 3.1rem); }
+  .hero-actions .btn { flex: 1 1 100%; }
+  .hero-trust { gap: .55rem .9rem; }
+}
+@media (max-width: 420px) {
+  .content { padding-inline: .75rem; }
+  .g-4 { grid-template-columns: 1fr; }
+  .page-head .actions { flex-direction: column; align-items: stretch; }
+  .page-head .actions .btn { width: 100%; }
+  .panel { padding: .9rem; }
+  .panel.flush { padding: 0; }
+  .stat { gap: .65rem; }
+  .stat .v { font-size: 1.15rem; }
+  .bottom-nav { left: .4rem; right: .4rem; bottom: .4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
