@@ -1,7 +1,6 @@
 {% extends "base_app.html" %}
 {% block title %}Painel{% endblock %}
 {% block crumb %}Painel{% endblock %}
-{% from "partials/macros.html" import numbered_steps with context %}
 {% block content %}
 {% if pending %}
 <div class="notice warn">{{ icon('alert') }}<div><strong>Você tem {{ pending|length }} importação(ões) aguardando revisão</strong>
@@ -15,11 +14,23 @@
     <a class="btn btn-primary btn-lg" href="{{ url_for('imports.upload') }}">{{ icon('upload') }} Importar meu primeiro extrato</a>
     <a class="btn btn-ghost btn-lg" href="{{ url_for('public.help_page') }}#exportar">Como baixo o extrato do banco?</a>
   </div>
-  {{ numbered_steps([
-    ("Enviar extrato", "Exporte do banco em OFX (o mais preciso), CSV, XLSX ou PDF e envie aqui."),
-    ("Revisar lançamentos", "Mostramos o que foi entendido e o que precisa da sua confirmação."),
-    ("Confirmar importação", "Os lançamentos confirmados aparecem no painel, nas análises e nos relatórios."),
-  ], "onboard") }}
+  <ol class="onboard" aria-label="Etapas para usar o Zenith Invest">
+    <li class="step" data-step="1">
+      <span class="step-n" aria-hidden="true">1</span>
+      <h3><span class="sr-only">Passo 1: </span>Enviar extrato</h3>
+      <p>Exporte do banco em OFX (o mais preciso), CSV, XLSX ou PDF e envie aqui.</p>
+    </li>
+    <li class="step" data-step="2">
+      <span class="step-n" aria-hidden="true">2</span>
+      <h3><span class="sr-only">Passo 2: </span>Revisar lançamentos</h3>
+      <p>Mostramos o que foi entendido e o que precisa da sua confirmação.</p>
+    </li>
+    <li class="step" data-step="3">
+      <span class="step-n" aria-hidden="true">3</span>
+      <h3><span class="sr-only">Passo 3: </span>Confirmar importação</h3>
+      <p>Os lançamentos confirmados aparecem no painel, nas análises e nos relatórios.</p>
+    </li>
+  </ol>
 </section>
 <section class="panel">
   <div class="panel-head"><div><h2>{{ icon('info') }} Sobre conexão automática com bancos</h2></div></div>
