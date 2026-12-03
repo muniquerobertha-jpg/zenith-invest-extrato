@@ -25,7 +25,7 @@ DATE_START = re.compile(
 )
 TRAILING_AMOUNTS = re.compile(rf"((?:\s+{AMOUNT}){{1,3}})\s*$")
 
-OUT_WORDS = re.compile(r"\b(compra|pagamento|pagto|pag |debito|deb |saque|tarifa|tar |iof|juros|enviad[oa]|env |transf(?:erencia)? enviada|pix enviado|boleto|anuidade|aplicacao)\b")
+OUT_WORDS = re.compile(r"\b(compra|pagamento|pagto|pag |debito|deb |saque|tarifa|tar |iof|enviad[oa]|env |transf(?:erencia)? enviada|pix enviado|boleto|anuidade|aplicacao|aporte)\b")
 IN_WORDS = re.compile(r"\b(recebid[oa]|rec |credito|salario|deposito|estorno|resgate|rendimento|reembolso|pix recebido|ted recebida|remuneracao)\b")
 
 
@@ -479,37 +479,48 @@ def parse_pdf(data: bytes, *, max_pages: int, max_ocr_pages: int) -> ParseResult
 
 
 def _resolve_signs(res: ParseResult) -> None:
-    """Confirma o sinal pelo saldo; sem saldo, usa sinal explícito ou sugere pela descrição."""
+    """Prioriza a conciliação pelo saldo; depois sinais explícitos e semântica financeira."""
     prev_balance = res.opening_balance_cents
     for tx in res.transactions:
         if tx.amount_cents is None:
             prev_balance = tx.balance_cents if tx.balance_cents is not None else prev_balance
             continue
-        if tx.kind_hint == "explicito":
-            prev_balance = tx.balance_cents if tx.balance_cents is not None else prev_balance
-            continue
         magnitude = abs(tx.amount_cents)
+        # O saldo corrente é a evidência mais forte e resolve descrições ambíguas.
         if tx.balance_cents is not None and prev_balance is not None:
             delta = tx.balance_cents - prev_balance
             if delta == magnitude:
                 tx.amount_cents = magnitude
+                tx.issues = [i for i in tx.issues if "entrada ou saída" not in i.lower() and "sinal" not in i.lower()]
             elif delta == -magnitude:
                 tx.amount_cents = -magnitude
+                tx.issues = [i for i in tx.issues if "entrada ou saída" not in i.lower() and "sinal" not in i.lower()]
             else:
-                tx.issues.append("O saldo da linha não confere com o valor; confira se é entrada ou saída.")
+                tx.issues.append("O saldo da linha não confere com o valor; o tipo foi estimado pela descrição. Confira a conciliação.")
                 tx.amount_cents = _guess_sign(tx.description, magnitude, tx)
-        else:
+        elif tx.kind_hint != "explicito":
             tx.amount_cents = _guess_sign(tx.description, magnitude, tx)
         prev_balance = tx.balance_cents if tx.balance_cents is not None else prev_balance
 
 
 def _guess_sign(desc: str, magnitude: int, tx: ParsedTransaction) -> int:
-    d = norm(desc) + " "
+    """Interpreta expressões financeiras comuns sem confundir juros/rendimentos com débitos."""
+    d = norm(desc)
+    incoming = r"\b(rendimento(?:s)?|remuneracao(?: de saldo)?|juros sobre capital|credito de juros|rendimento de aplicacao|dividendo(?:s)?|provento(?:s)?|cashback|estorno|reembolso|devolucao|resgate|deposito|recebido|recebida|credito em conta|pix recebido|ted recebida)\b"
+    outgoing = r"\b(compra|pagamento|pagto|debito|saque|tarifa|taxa|iof|multa|encargo|enviado|enviada|transferencia enviada|pix enviado|boleto|anuidade|aplicacao|aporte|fatura paga)\b"
+    if re.search(incoming, d):
+        tx.issues.append("Entrada identificada pela descrição financeira.")
+        return magnitude
+    if re.search(outgoing, d):
+        tx.issues.append("Saída identificada pela descrição financeira.")
+        return -magnitude
     if IN_WORDS.search(d) and not OUT_WORDS.search(d):
-        tx.issues.append("O PDF não indica o sinal; pela descrição, sugerimos ENTRADA. Confirme.")
+        tx.issues.append("Entrada sugerida pela descrição; sem saldo de conferência.")
         return magnitude
     if OUT_WORDS.search(d):
-        tx.issues.append("O PDF não indica o sinal; pela descrição, sugerimos SAÍDA. Confirme.")
+        tx.issues.append("Saída sugerida pela descrição; sem saldo de conferência.")
         return -magnitude
+    tx.issues.append("Tipo não identificado com segurança; sinal provisório mantido para revisão.")
+    return -magnitude
     tx.issues.append("Não foi possível saber se é entrada ou saída. Defina o tipo.")
     return -magnitude
