@@ -70,8 +70,16 @@ def statement():
     docs = db.execute("SELECT id, original_name FROM documents WHERE user_id=? AND status='confirmado' ORDER BY id DESC", (uid,)).fetchall()
     pages = max(1, -(-total[0] // PAGE))
     has_any = db.execute("SELECT 1 FROM transactions WHERE user_id=? AND status='confirmado' LIMIT 1", (uid,)).fetchone()
-    return render_template("app/statement.html", rows=rows, f=f, per=per, accounts=accounts, docs=docs, page=page,
-                           pages=pages, total=total, has_any=has_any, active="extrato",
+    pending_docs = db.execute(
+        """SELECT d.id, d.original_name, d.created_at, COUNT(t.id) AS transaction_count
+           FROM documents d LEFT JOIN transactions t ON t.document_id=d.id
+           WHERE d.user_id=? AND d.status='revisao'
+           GROUP BY d.id ORDER BY d.id DESC LIMIT 5""",
+        (uid,),
+    ).fetchall()
+    return render_template("app/statement.html", rows=rows, f=f, per=per, accounts=accounts, docs=docs,
+                           pending_docs=pending_docs, page=page, pages=pages, total=total,
+                           has_any=bool(has_any), active="extrato",
                            keep={k: v for k, v in f.items() if v})
 
 
