@@ -522,5 +522,3 @@ def _guess_sign(desc: str, magnitude: int, tx: ParsedTransaction) -> int:
         return -magnitude
     tx.issues.append("Tipo não identificado com segurança; sinal provisório mantido para revisão.")
     return -magnitude
-    tx.issues.append("Não foi possível saber se é entrada ou saída. Defina o tipo.")
-    return -magnitude
