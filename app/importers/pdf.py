@@ -506,7 +506,7 @@ def _resolve_signs(res: ParseResult) -> None:
 def _guess_sign(desc: str, magnitude: int, tx: ParsedTransaction) -> int:
     """Interpreta expressões financeiras comuns sem confundir juros/rendimentos com débitos."""
     d = norm(desc)
-    incoming = r"\b(rendimento(?:s)?|remuneracao(?: de saldo)?|juros sobre capital|credito de juros|rendimento de aplicacao|dividendo(?:s)?|provento(?:s)?|cashback|estorno|reembolso|devolucao|resgate|deposito|recebido|recebida|credito em conta|pix recebido|ted recebida)\b"
+    incoming = r"\b(rendimento(?:s)?|remuneracao(?: de saldo)?|juros recebidos?(?: sobre saldo)?|juros sobre capital|credito de juros|rendimento de aplicacao|dividendo(?:s)?|provento(?:s)?|cashback|estorno|reembolso|devolucao|resgate|deposito|recebido|recebida|credito em conta|pix recebido|ted recebida)\b"
     outgoing = r"\b(compra|pagamento|pagto|debito|saque|tarifa|taxa|iof|multa|encargo|enviado|enviada|transferencia enviada|pix enviado|boleto|anuidade|aplicacao|aporte|fatura paga)\b"
     if re.search(incoming, d):
         tx.issues.append("Entrada identificada pela descrição financeira.")
