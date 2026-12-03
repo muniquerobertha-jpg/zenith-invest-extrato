@@ -294,3 +294,70 @@ def test_real_nubank_layout_prioritizes_issuer_over_banks_in_pix_details():
     assert r.transactions[2].amount_cents == 1182943
     assert r.opening_balance_cents == 7118
     assert r.statement_balance_cents == 4621
+
+
+def test_pdf_interest_and_saved_money_yield_are_incoming():
+    from datetime import date
+    from app.importers.common import ParseResult, ParsedTransaction
+    from app.importers.pdf import _resolve_signs
+
+    tx = ParsedTransaction(
+        description="Rendimento do dinheiro guardado",
+        date=date(2026, 11, 3),
+        amount_cents=-352,
+    )
+    parsed = ParseResult(
+        format="PDF",
+        method="texto do PDF",
+        transactions=[tx],
+    )
+    _resolve_signs(parsed)
+    assert tx.amount_cents == 352
+
+
+def test_pdf_balance_overrides_incorrect_explicit_sign():
+    from datetime import date
+    from app.importers.common import ParseResult, ParsedTransaction
+    from app.importers.pdf import _resolve_signs
+
+    tx = ParsedTransaction(
+        description="Crédito de rendimento",
+        date=date(2026, 11, 3),
+        amount_cents=-352,
+        balance_cents=10352,
+        kind_hint="explicito",
+    )
+    parsed = ParseResult(
+        format="PDF",
+        method="texto do PDF",
+        transactions=[tx],
+        opening_balance_cents=10000,
+    )
+    _resolve_signs(parsed)
+    assert tx.amount_cents == 352
+    assert not any("não confere" in issue for issue in tx.issues)
+
+
+def test_pdf_interest_keyword_is_not_treated_as_expense():
+    from datetime import date
+    from app.importers.common import ParsedTransaction
+    from app.importers.pdf import _guess_sign
+
+    tx = ParsedTransaction(description="Juros recebidos sobre saldo", date=date(2026, 11, 3))
+    assert _guess_sign(tx.description, 352, tx) == 352
+
+
+def test_financial_categories_distinguish_income_interest_from_charged_interest():
+    from app.finance.categories import suggest
+
+    assert suggest("Rendimento do dinheiro guardado", 352).category == "receitas"
+    assert suggest("Juros recebidos sobre saldo", 352).category == "receitas"
+    assert suggest("Juros de mora da fatura", -352).category == "impostos"
+    assert suggest("Resgate CDB", 10000).category == "investimentos"
+
+
+def test_financial_categories_identify_common_incoming_transfers():
+    from app.finance.categories import suggest
+
+    assert suggest("PIX recebido de cliente", 25000).category == "receitas"
+    assert suggest("Transferência recebida", 25000).category == "receitas"

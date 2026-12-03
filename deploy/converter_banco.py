@@ -106,9 +106,10 @@ def bloqueio_exclusivo(banco: Path) -> sqlite3.Connection:
 
 
 def caminho_backup(dados: Path) -> Path:
-    destino = dados.parent / f"zenith-backup-{datetime.now():%Y%m%d-%H%M%S}"
-    destino.mkdir(mode=0o700)
-    return destino
+    # mkdtemp cria o diretório atomicamente e evita colisões quando execuções
+    # interrompidas/repetidas ocorrem no mesmo segundo.
+    prefixo = f"zenith-backup-{datetime.now():%Y%m%d-%H%M%S}-"
+    return Path(tempfile.mkdtemp(prefix=prefixo, dir=dados.parent))
 
 
 def diagnostico(banco: Path, dados: Path) -> tuple[str, dict, dict]:

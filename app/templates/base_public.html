@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block body %}
 <header class="pub-nav">
-  <a class="brand" href="{{ url_for('public.home') }}">{% include "partials/logo.svg" %}<span>Zenith Invest<small>Extrato que qualquer um entende</small></span></a>
+  <a class="brand" href="{{ url_for('public.home') }}">{% include "partials/logo.svg" %}<span>Zenith Invest<small>Gestão financeira pessoal</small></span></a>
   <nav aria-label="Principal">
     <a class="link" href="{{ url_for('public.home') }}#como-funciona">Como funciona</a>
     <a class="link" href="{{ url_for('indicators.page') }}">Indicadores</a>
@@ -19,7 +19,7 @@
   {% block content %}{% endblock %}
 </main>
 <footer class="pub-footer">
-  <span>Zenith Invest · Hacklab Glina 2026 · Desafio 03 — Extrato que qualquer um entende</span>
+  <span>Zenith Invest · Gestão financeira pessoal</span>
   <span><a href="{{ url_for('public.privacy') }}">Privacidade e LGPD</a> · <a href="{{ url_for('public.terms') }}">Termos de uso</a> · <a href="{{ url_for('public.help_page') }}">Ajuda</a></span>
 </footer>
 {% endblock %}

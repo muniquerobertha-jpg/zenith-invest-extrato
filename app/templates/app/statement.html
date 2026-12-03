@@ -11,9 +11,25 @@
   </div>
   {% endif %}
 </div>
+{% if pending_docs %}
+<section class="panel" style="margin-bottom:1rem">
+  <div class="panel-head">
+    <div><h2>Importações aguardando revisão</h2><p>Os lançamentos importados ficam fora dos totais até serem confirmados.</p></div>
+    <span class="badge b-warn">{{ pending_docs|length }} documento(s)</span>
+  </div>
+  <div class="list">
+    {% for d in pending_docs %}
+    <div class="list-row">
+      <div><strong>{{ d.original_name }}</strong><div class="small muted">{{ d.transaction_count }} lançamento(s) para revisar</div></div>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('imports.review', doc_id=d.id) }}">Revisar importação</a>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% if not has_any %}
 <section class="panel empty">{% include "partials/constellation.svg" %}<h2>Nenhum lançamento confirmado ainda</h2>
-  <p>Importe e confirme um extrato para ver suas movimentações aqui.</p>
+  <p>{% if pending_docs %}As importações acima já foram lidas. Revise e confirme para incluir as movimentações no extrato.{% else %}Importe e confirme um extrato para ver suas movimentações aqui.{% endif %}</p>
   <a class="btn btn-primary" href="{{ url_for('imports.upload') }}">{{ icon('upload') }} Importar extrato</a></section>
 {% else %}
 {{ period_bar(per, 'transactions.statement', keep) }}
