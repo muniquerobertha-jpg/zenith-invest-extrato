@@ -5,7 +5,7 @@
   {% include "auth/_side.html" %}
   <main class="auth-form" id="conteudo">
     <div class="auth-card reveal">
-      <a class="brand auth-brand-mobile" href="{{ url_for('public.home') }}">{% include "partials/logo.svg" %}<span>Zenith Invest<small>Extrato que qualquer um entende</small></span></a>
+      <a class="brand auth-brand-mobile" href="{{ url_for('public.home') }}">{% include "partials/logo.svg" %}<span>Zenith Invest<small>Gestão financeira pessoal</small></span></a>
       <h1>Bem-vindo de volta</h1>
       <p>Entre para ver seu painel financeiro.</p>
       {% if error %}<div class="notice error" role="alert" style="margin-bottom:1rem">{{ icon('alert') }}<div>{{ error }}</div></div>{% endif %}
