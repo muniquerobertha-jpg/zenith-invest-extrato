@@ -21,7 +21,7 @@
     {% for d in pending_docs %}
     <div class="list-row">
       <div><strong>{{ d.original_name }}</strong><div class="small muted">{{ d.transaction_count }} lançamento(s) para revisar</div></div>
-      <a class="btn btn-primary btn-sm" href="{{ url_for('imports.review', document_id=d.id) }}">Revisar importação</a>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('imports.review', doc_id=d.id) }}">Revisar importação</a>
     </div>
     {% endfor %}
   </div>
